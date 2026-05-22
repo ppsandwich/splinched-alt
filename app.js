@@ -655,6 +655,10 @@ function handleResize() {
 }
 
 function setupEventListeners() {
+    if (btnResetDefaults) {
+        btnResetDefaults.addEventListener('click', restoreDefaultSettings);
+    }
+
     // MIDI Initialization
     midiStatus.addEventListener('click', () => {
         new MidiHandler(
@@ -3530,6 +3534,177 @@ function loadCustomPatterns() {
 function saveCustomPatterns() {
     const custom = SequencerPatterns.filter(p => p.isCustom);
     localStorage.setItem('splinchedCustomPatterns', JSON.stringify(custom));
+}
+
+function syncDisplayModeUI() {
+    if (!seqDisplayToggle) return;
+    seqDisplayToggle.checked = sequencerDisplayMode === 'sequencer';
+    if (labelDisplaySeq && labelDisplayRoll) {
+        labelDisplayRoll.className = sequencerDisplayMode === 'piano-roll' ? 'toggle-label active-primary' : 'toggle-label';
+        labelDisplaySeq.className = sequencerDisplayMode === 'sequencer' ? 'toggle-label active-secondary' : 'toggle-label';
+        labelDisplayRoll.style.color = sequencerDisplayMode === 'piano-roll' ? '' : 'var(--text-muted)';
+        labelDisplaySeq.style.color = sequencerDisplayMode === 'sequencer' ? '' : 'var(--text-muted)';
+    }
+}
+
+function syncModeToggleUI() {
+    if (!seqModeToggle) return;
+    const isDrum = engine.sequencerMode === 'drum';
+    seqModeToggle.checked = isDrum;
+    if (labelModeMel && labelModeDrum) {
+        labelModeMel.className = isDrum ? 'toggle-label' : 'toggle-label active-primary';
+        labelModeDrum.className = isDrum ? 'toggle-label active-secondary' : 'toggle-label';
+        labelModeMel.style.color = isDrum ? 'var(--text-muted)' : '';
+        labelModeDrum.style.color = isDrum ? '' : 'var(--text-muted)';
+    }
+}
+
+function syncSliceAssignToggleUI() {
+    if (!seqSliceAssignToggle) return;
+    const isSeq = engine.sliceAssignMode === 'sequential';
+    seqSliceAssignToggle.checked = isSeq;
+    if (labelFit && labelSeq) {
+        labelFit.className = isSeq ? 'toggle-label' : 'toggle-label active-primary';
+        labelSeq.className = isSeq ? 'toggle-label active-secondary' : 'toggle-label';
+        labelFit.style.color = isSeq ? 'var(--text-muted)' : '';
+        labelSeq.style.color = isSeq ? '' : 'var(--text-muted)';
+    }
+}
+
+function syncPartToggleUI() {
+    if (!partToggle) return;
+    partToggle.checked = engine.songPart === 'verse';
+    if (labelChorus && labelVerse) {
+        labelChorus.className = partToggle.checked ? 'toggle-label' : 'toggle-label active-primary';
+        labelVerse.className = partToggle.checked ? 'toggle-label active-secondary' : 'toggle-label';
+        labelChorus.style.color = partToggle.checked ? 'var(--text-muted)' : '';
+        labelVerse.style.color = partToggle.checked ? '' : 'var(--text-muted)';
+    }
+}
+
+function updateStepsOptionsForMeter(meter, desiredValue = DEFAULT_SETTINGS.length) {
+    if (!algoLenSelect) return;
+    let options = [];
+    if (meter === '4/4') options = [8, 16, 32, 64, 128];
+    else if (meter === '3/4') options = [6, 12, 24, 48, 96];
+    else if (meter === '5/4') options = [10, 20, 40, 80];
+    else if (meter === '6/8') options = [6, 12, 24, 48, 96];
+    else if (meter === '7/4') options = [14, 28, 56];
+    else options = [8, 16, 32, 64];
+
+    algoLenSelect.textContent = '';
+    options.forEach(opt => {
+        const option = document.createElement('option');
+        option.value = opt;
+        option.textContent = opt;
+        algoLenSelect.appendChild(option);
+    });
+    const fallback = String(options[Math.floor(options.length / 2)]);
+    algoLenSelect.value = options.includes(parseInt(desiredValue)) ? String(desiredValue) : fallback;
+}
+
+function dispatchInput(el) {
+    if (el) el.dispatchEvent(new Event('input'));
+}
+
+function applyDefaultSettings({ persist = false, regenerate = false } = {}) {
+    algoSelect.value = DEFAULT_SETTINGS.algo;
+    targetSlicesSelect.value = DEFAULT_SETTINGS.slices;
+    keySelect.value = DEFAULT_SETTINGS.key;
+    modeSelect.value = DEFAULT_SETTINGS.mode;
+    octaveSelect.value = DEFAULT_SETTINGS.octave;
+    globalChokeCheckbox.checked = DEFAULT_SETTINGS.choke;
+
+    adsrA.value = SLIDER_DEFAULTS['adsr-a'];
+    adsrD.value = SLIDER_DEFAULTS['adsr-d'];
+    adsrS.value = SLIDER_DEFAULTS['adsr-s'];
+    adsrR.value = SLIDER_DEFAULTS['adsr-r'];
+    seqDensity.value = SLIDER_DEFAULTS['seq-density'];
+    seqSyncopation.value = SLIDER_DEFAULTS['seq-syncopation'];
+    seqNoteRepeat.value = SLIDER_DEFAULTS['seq-note-repeat'];
+    seqMicroTiming.value = SLIDER_DEFAULTS['seq-micro-timing'];
+    seqProbability.value = SLIDER_DEFAULTS['seq-probability'];
+    seqSwing.value = SLIDER_DEFAULTS['seq-swing'];
+    kickLevel.value = SLIDER_DEFAULTS['kick-level'];
+    sampleLevelSlider.value = SLIDER_DEFAULTS['seq-sample-level'];
+    toneLevelSlider.value = SLIDER_DEFAULTS['seq-tone-level'];
+    adsrDeviationSlider.value = SLIDER_DEFAULTS['adsr-deviation'];
+
+    patternSelect.value = DEFAULT_SETTINGS.pattern;
+    bpmInput.value = DEFAULT_SETTINGS.bpm;
+    kickDrum.checked = DEFAULT_SETTINGS.kick;
+    if (chordsCheck) chordsCheck.checked = DEFAULT_SETTINGS.chords;
+    if (moreLongNotesCheck) moreLongNotesCheck.checked = DEFAULT_SETTINGS.moreLongNotes;
+    if (moreRunsCheck) moreRunsCheck.checked = DEFAULT_SETTINGS.moreRuns;
+    if (moreSliceDiversityCheck) moreSliceDiversityCheck.checked = DEFAULT_SETTINGS.moreSliceDiversity;
+    if (contrastCheck) contrastCheck.checked = DEFAULT_SETTINGS.contrast;
+    if (tuneCheck) tuneCheck.checked = DEFAULT_SETTINGS.tune;
+    if (fxSmartComp) fxSmartComp.checked = DEFAULT_SETTINGS.smartComp;
+    if (timbreSelect) timbreSelect.value = DEFAULT_SETTINGS.timbre;
+    if (seqMeterSelect) seqMeterSelect.value = DEFAULT_SETTINGS.meter;
+    updateStepsOptionsForMeter(DEFAULT_SETTINGS.meter, DEFAULT_SETTINGS.length);
+
+    fxReverb.value = DEFAULT_SETTINGS.reverb;
+    fxDelay.value = DEFAULT_SETTINGS.delay;
+    fxDistort.value = DEFAULT_SETTINGS.distort;
+    fxEqLow.value = DEFAULT_SETTINGS.eqLow;
+    fxEqMid.value = DEFAULT_SETTINGS.eqMid;
+    fxEqHigh.value = DEFAULT_SETTINGS.eqHigh;
+
+    autoBpmEnabled = DEFAULT_SETTINGS.autoBpm;
+    if (autoBpmBtn) autoBpmBtn.classList.toggle('btn-auto-bpm-active', autoBpmEnabled);
+    autoTimbreEnabled = DEFAULT_SETTINGS.autoTimbre;
+    if (btnAutoTimbre) btnAutoTimbre.classList.toggle('btn-auto-bpm-active', autoTimbreEnabled);
+
+    engine.setMusicalConfig(keySelect.value, modeSelect.value, octaveSelect.value);
+    engine.globalChoke = globalChokeCheckbox.checked;
+    engine.kickEnabled = kickDrum.checked;
+    engine.kickLevel = toLogPercent(parseInt(kickLevel.value));
+    engine.sampleLevel = toLogPercent(parseInt(sampleLevelSlider.value));
+    engine.toneLevel = toLogPercent(parseInt(toneLevelSlider.value));
+    engine.chordsEnabled = chordsCheck ? chordsCheck.checked : false;
+    engine.moreLongNotes = moreLongNotesCheck ? moreLongNotesCheck.checked : false;
+    engine.moreRuns = moreRunsCheck ? moreRunsCheck.checked : false;
+    engine.moreSliceDiversity = moreSliceDiversityCheck ? moreSliceDiversityCheck.checked : false;
+    engine.contrastEnabled = contrastCheck ? contrastCheck.checked : false;
+    engine.tuneEnabled = tuneCheck ? tuneCheck.checked : false;
+    engine.sliceAssignMode = DEFAULT_SETTINGS.sliceAssignMode;
+    engine.sequencerMode = DEFAULT_SETTINGS.sequencerMode;
+    engine.songPart = DEFAULT_SETTINGS.part;
+    engine.setMeter(DEFAULT_SETTINGS.meter);
+    engine.activeTimbre = DEFAULT_SETTINGS.timbre;
+    engine.seqBpm = parseInt(bpmInput.value);
+    engine.seqPattern = SequencerPatterns.find(p => p.id == patternSelect.value);
+    if (engine.clearTunedSliceCache) engine.clearTunedSliceCache();
+
+    sequencerDisplayMode = DEFAULT_SETTINGS.sequencerDisplayMode;
+    syncDisplayModeUI();
+    syncModeToggleUI();
+    syncSliceAssignToggleUI();
+    syncPartToggleUI();
+
+    [adsrA, adsrD, adsrS, adsrR, seqDensity, seqSyncopation, seqNoteRepeat, seqMicroTiming, seqProbability, seqSwing, kickLevel, sampleLevelSlider, toneLevelSlider, adsrDeviationSlider, fxReverb, fxDelay, fxDistort, fxEqLow, fxEqMid, fxEqHigh].forEach(dispatchInput);
+    if (fxSmartComp) engine.updateEffects({ smartCompEnabled: fxSmartComp.checked });
+    Object.keys(SLIDER_DEFAULTS).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) updateSliderUI(el);
+    });
+    drawAdsrCurve();
+
+    if (regenerate && engine.buffer && engine.slices.length > 0) {
+        generateAlgorithmicPattern('Harmonic');
+    } else {
+        renderSequencerGrid();
+        renderPads();
+        drawWaveform();
+    }
+
+    if (persist) saveSettings();
+}
+
+function restoreDefaultSettings() {
+    localStorage.removeItem('splinchedSettings');
+    applyDefaultSettings({ persist: true, regenerate: !!engine.buffer });
 }
 
 function loadSettings() {
