@@ -1385,21 +1385,14 @@ function generateAlgorithmicPattern(strategy) {
     const getOffset = (currentIdx, sliceId) => {
         if (isSeqMode) return 0; // Play sequential slices at their native pitch
         const optimizedIdx = getOptimizedIdx(currentIdx);
-        
+
         let baseIdx = -1;
-        if (engine.tuneEnabled) {
-            // In Tune mode, offsets are relative to the master UI root note
-            const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
-            baseIdx = validNotes.indexOf(rootMidi);
-        } else {
-            // In Relative mode, offsets are relative to the sample's detected pitch
-            const slice = engine.slices[sliceId];
-            if (slice && slice.pitch && slice.pitch.midi > 0) {
-                const sliceBaseMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, engine.musicalKey, engine.musicalMode);
-                baseIdx = validNotes.indexOf(sliceBaseMidi);
-            }
+        const slice = engine.slices[sliceId];
+        if (slice && slice.pitch && slice.pitch.midi > 0) {
+            const sliceBaseMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, engine.musicalKey, engine.musicalMode);
+            baseIdx = validNotes.indexOf(sliceBaseMidi);
         }
-        
+
         // Fallback to center if reference point not found
         if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
         
@@ -2741,6 +2734,10 @@ function getStepTargetMidi(stepData) {
     const maxMidi = 102;
     if (!stepData) return null;
 
+    if (stepData.targetMidi !== undefined) {
+        return Math.max(minMidi, Math.min(maxMidi, stepData.targetMidi));
+    }
+
     if (stepData.melodicOffset !== undefined) {
         if (engine.tuneEnabled) {
             const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
@@ -2778,6 +2775,7 @@ function getStepTargetMidi(stepData) {
 
 function setStepPitchFromMidi(stepData, targetMidi) {
     if (!stepData) return;
+    stepData.targetMidi = targetMidi;
     const validNotes = ScaleQuantizer.getValidMidiNotes(engine.musicalKey, engine.musicalMode, -1, 9);
     let targetIdx = validNotes.indexOf(ScaleQuantizer.quantizeMidi(targetMidi, engine.musicalKey, engine.musicalMode));
     if (targetIdx === -1) targetIdx = validNotes.reduce((best, note, idx) => Math.abs(note - targetMidi) < Math.abs(validNotes[best] - targetMidi) ? idx : best, 0);

@@ -510,7 +510,7 @@ input[type=range]::-webkit-slider-runnable-track {
     --roll-row-height: 12px;
     display: grid;
     grid-template-columns: 72px minmax(0, 1fr);
-    max-height: 302px;
+    max-height: calc(var(--roll-row-height) * 18 + 2px);
     overflow: auto;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 10px;

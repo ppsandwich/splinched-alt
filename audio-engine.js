@@ -1294,7 +1294,9 @@ class AudioEngine {
                 const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
                 
                 if (this.tuneEnabled) {
-                    if (stepData.melodicOffset !== undefined) {
+                    if (stepData.targetMidi !== undefined) {
+                        rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, stepData.targetMidi);
+                    } else if (stepData.melodicOffset !== undefined) {
                         // Absolute tuning for melodic patterns
                         const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
                         let baseIdx = validNotes.indexOf(rootMidi);
@@ -1364,7 +1366,9 @@ class AudioEngine {
                         if (this.seqPattern.type === 'melodic' && stepData.melodicOffset !== undefined) {
                             const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
                             
-                            if (this.tuneEnabled) {
+                            if (this.tuneEnabled && stepData.targetMidi !== undefined) {
+                                targetMidi = stepData.targetMidi;
+                            } else if (this.tuneEnabled) {
                                 // Match the absolute tuning of the sample
                                 const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
                                 let baseIdx = validNotes.indexOf(rootMidi);
@@ -1552,7 +1556,9 @@ class AudioEngine {
                         const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
                         
                         if (this.tuneEnabled) {
-                            if (stepData.melodicOffset !== undefined) {
+                            if (stepData.targetMidi !== undefined) {
+                                rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, stepData.targetMidi);
+                            } else if (stepData.melodicOffset !== undefined) {
                                 // Absolute tuning for melodic patterns
                                 const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
                                 let baseIdx = validNotes.indexOf(rootMidi);
@@ -1620,7 +1626,9 @@ class AudioEngine {
                                 if (this.seqPattern.type === 'melodic' && stepData.melodicOffset !== undefined) {
                                     const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
                                     
-                                    if (this.tuneEnabled) {
+                                    if (this.tuneEnabled && stepData.targetMidi !== undefined) {
+                                        targetMidi = stepData.targetMidi;
+                                    } else if (this.tuneEnabled) {
                                         const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
                                         let baseIdx = validNotes.indexOf(rootMidi);
                                         if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
