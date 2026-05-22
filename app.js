@@ -302,7 +302,7 @@ const SLIDER_DEFAULTS = {
     'adsr-s': fromLog(0),
     'adsr-r': fromLog(80),
     'seq-density': fromLogPercent(0.5),
-    'seq-syncopation': fromLogPercent(0.15),
+    'seq-syncopation': fromLogPercent(0),
     'seq-note-repeat': fromLogPercent(0.15),
     'seq-micro-timing': 0,
     'seq-probability': 100,
@@ -3713,7 +3713,7 @@ function loadSettings() {
             bpmInput.value = settings.bpm || '120';
             
             seqDensity.value = settings.density !== undefined ? settings.density : '50';
-            seqSyncopation.value = settings.syncopation !== undefined ? settings.syncopation : '39';
+            seqSyncopation.value = settings.syncopation !== undefined ? settings.syncopation : '0';
             seqNoteRepeat.value = settings.noteRepeat !== undefined ? fromLogPercent(settings.noteRepeat) : '39';
             if (settings.microTiming !== undefined) seqMicroTiming.value = fromLogPercent(settings.microTiming);
             if (settings.probability !== undefined) seqProbability.value = fromLogPercent(settings.probability);
