@@ -59,6 +59,7 @@ class AudioEngine {
         this.sampleLevel = 1.0;
         this._cachedMaskedPattern = null;
         this._lastMaskParams = "";
+        this.tunedSliceCache = new Map();
 
         this.fxEnabled = false;
         this.smartCompEnabled = false;
@@ -228,6 +229,7 @@ class AudioEngine {
 
     async loadAudio(arrayBuffer) {
         this.buffer = await this.ctx.decodeAudioData(arrayBuffer);
+        this.clearTunedSliceCache();
         this._optimizeCompressor(); // Adapt to new sample levels
         return this.buffer;
     }
@@ -264,6 +266,7 @@ class AudioEngine {
         if (this.allSlices[algo]) {
             this.activeAlgo = algo;
             this.slices = this.allSlices[algo];
+            this.clearTunedSliceCache();
         }
     }
 
@@ -423,6 +426,138 @@ class AudioEngine {
     }
 
     // --- Playback & Sequencer ---
+
+
+    clearTunedSliceCache() {
+        if (this.tunedSliceCache) this.tunedSliceCache.clear();
+    }
+
+    _getTunedSliceCacheKey(sliceId, targetMidi) {
+        return `${this.activeAlgo || 'default'}:${sliceId}:${Math.round(targetMidi * 100) / 100}`;
+    }
+
+    _getTunedSliceBuffer(sliceId, targetMidi) {
+        if (!this.tunedSliceCache) this.tunedSliceCache = new Map();
+        const key = this._getTunedSliceCacheKey(sliceId, targetMidi);
+        const cached = this.tunedSliceCache.get(key);
+        if (cached && cached.status === 'ready') return cached.buffer;
+        if (!cached) {
+            this.tunedSliceCache.set(key, { status: 'pending' });
+            this._renderTunedSliceBuffer(sliceId, targetMidi)
+                .then(buffer => {
+                    if (buffer) this.tunedSliceCache.set(key, { status: 'ready', buffer });
+                    else this.tunedSliceCache.delete(key);
+                })
+                .catch(() => this.tunedSliceCache.delete(key));
+        }
+        return null;
+    }
+
+    async _renderTunedSliceBuffer(sliceId, targetMidi) {
+        const slice = this.slices[sliceId];
+        if (!slice || !this.buffer || !slice.pitch || slice.pitch.midi <= 0 || targetMidi === null) return null;
+
+        const rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, targetMidi);
+        const sampleRate = this.buffer.sampleRate;
+        const sourceLength = Math.max(1, Math.floor(slice.duration * sampleRate));
+        const pitchedLength = Math.max(1, Math.floor(sourceLength / rate));
+        const channels = this.buffer.numberOfChannels;
+        const pitchedCtx = new OfflineAudioContext(channels, pitchedLength, sampleRate);
+        const source = pitchedCtx.createBufferSource();
+        source.buffer = this.buffer;
+        source.playbackRate.value = rate;
+        source.connect(pitchedCtx.destination);
+        source.start(0, slice.start, slice.duration / rate);
+        const pitchedBuffer = await pitchedCtx.startRendering();
+
+        const tunedBuffer = this.ctx.createBuffer(channels, sourceLength, sampleRate);
+        for (let ch = 0; ch < channels; ch++) {
+            const input = pitchedBuffer.getChannelData(ch);
+            const output = tunedBuffer.getChannelData(ch);
+            for (let i = 0; i < sourceLength; i++) {
+                const pos = (i / Math.max(1, sourceLength - 1)) * Math.max(0, input.length - 1);
+                const left = Math.floor(pos);
+                const right = Math.min(input.length - 1, left + 1);
+                const frac = pos - left;
+                output[i] = input[left] * (1 - frac) + input[right] * frac;
+            }
+        }
+
+        return tunedBuffer;
+    }
+
+    _createBufferSource(buffer, sliceId, time, ctx = this.ctx, destination = null, holdDurOverride = 0, gainMult = 1.0, isLong = false) {
+        const dest = destination || (this.fxEnabled ? this.eqLow : this.globalGain);
+        if (!buffer) return null;
+
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+
+        const gainNode = ctx.createGain();
+        let A = this.adsr.attack;
+        let D = this.adsr.decay;
+        const S = this.adsr.sustain;
+        let R = this.adsr.release;
+
+        if (this.adsrDeviation !== 0) {
+            const mult = 1.0 + (Math.random() * this.adsrDeviation);
+            A *= Math.max(0.001, mult);
+            D *= Math.max(0.001, mult);
+            R *= Math.max(0.001, mult);
+        }
+
+        const holdDur = holdDurOverride > 0 ? holdDurOverride : buffer.duration;
+        let effectiveSustain = S;
+        if (isLong && S < 0.7) effectiveSustain = 0.7;
+
+        let audibleDur;
+        let releaseEndTime;
+        gainNode.gain.setValueAtTime(0.0001, time);
+
+        if (!isLong) {
+            const peakTime = time + A;
+            gainNode.gain.exponentialRampToValueAtTime(0.7 * gainMult, peakTime);
+            const decayEndTime = peakTime + D;
+            gainNode.gain.exponentialRampToValueAtTime(Math.max(0.0001, effectiveSustain * gainMult), decayEndTime);
+            releaseEndTime = decayEndTime + R;
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, releaseEndTime);
+            audibleDur = A + D + R;
+        } else {
+            let peakTime = time + A;
+            if (peakTime > time + holdDur) peakTime = time + holdDur;
+            gainNode.gain.exponentialRampToValueAtTime(0.7 * gainMult, peakTime);
+            let decayEndTime = peakTime + D;
+            if (decayEndTime > time + holdDur) decayEndTime = time + holdDur;
+            gainNode.gain.exponentialRampToValueAtTime(Math.max(0.0001, effectiveSustain * gainMult), decayEndTime);
+            gainNode.gain.setValueAtTime(Math.max(0.0001, effectiveSustain * gainMult), time + holdDur);
+            releaseEndTime = time + holdDur + R;
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, releaseEndTime);
+            audibleDur = holdDur + R;
+            if (effectiveSustain <= 0.001) audibleDur = Math.min(holdDur, A + D);
+        }
+
+        source.connect(gainNode);
+        gainNode.connect(dest);
+
+        const playId = Math.random().toString(36).substr(2, 9);
+        const item = { source, gain: gainNode };
+        if (ctx === this.ctx) {
+            this.activeSources.add(item);
+            source.onended = () => {
+                this.activeSources.delete(item);
+                if (this.onSliceStop) this.onSliceStop(playId);
+            };
+        }
+
+        source.start(time, 0, Math.min(audibleDur, buffer.duration));
+
+        if (ctx === this.ctx && this.onPlayheadStart) {
+            const delayMs = Math.max(0, (time - this.ctx.currentTime) * 1000);
+            setTimeout(() => this.onPlayheadStart(0, Math.min(audibleDur, buffer.duration), 1.0, sliceId, playId), delayMs);
+        }
+
+        return source;
+    }
 
 
 
@@ -1329,8 +1464,14 @@ class AudioEngine {
                 const volMult = isChordTrigger ? 0.45 : 1.0;
 
                 if (this.sampleLevel > 0 && slice && this.slices.length > 0) {
-                    const triggerSample = (targetSliceIdx, pitchRate) => this._createSource(targetSliceIdx, t, pitchRate, this.ctx, null, holdDur, volMult * this.sampleLevel, isLong);
-                    triggerSample(sliceId, rate);
+                    const triggerSample = (targetSliceIdx, pitchRate, targetMidi = null) => {
+                        const tunedBuffer = this.tuneEnabled && targetMidi !== null ? this._getTunedSliceBuffer(targetSliceIdx, targetMidi) : null;
+                        if (tunedBuffer) {
+                            return this._createBufferSource(tunedBuffer, targetSliceIdx, t, this.ctx, null, holdDur, volMult * this.sampleLevel, isLong);
+                        }
+                        return this._createSource(targetSliceIdx, t, pitchRate, this.ctx, null, holdDur, volMult * this.sampleLevel, isLong);
+                    };
+                    triggerSample(sliceId, rate, sequencedTargetMidi);
                     
                     if (isChordTrigger) {
                         const intervals = [3, 4, 7];
@@ -1343,7 +1484,8 @@ class AudioEngine {
                                 let voiceTargetMidi = rootTargetMidi + semi;
                                 curRate = ScaleQuantizer.getPlaybackRate(curSlice.pitch.midi, voiceTargetMidi);
                             }
-                            triggerSample(curSliceId, curRate);
+                            const curTargetMidi = curSlice && curSlice.pitch && curSlice.pitch.midi > 0 ? curSlice.pitch.midi + (Math.log2(curRate) * 12) : null;
+                            triggerSample(curSliceId, curRate, curTargetMidi);
                         });
                     }
                 }
