@@ -1351,12 +1351,13 @@ function generateAlgorithmicPattern(strategy) {
 
         SequencerPatterns.push(newPat);
         saveCustomPatterns();
-        populatePatterns();
+        populatePatterns(true);
         patternSelect.value = newPat.id;
         engine.seqPattern = newPat;
         engine._cachedMaskedPattern = null;
         engine._lastMaskParams = null;
         renderSequencerGrid();
+        drawWaveform();
         return;
     }
 
@@ -2318,12 +2319,13 @@ function generateAlgorithmicPattern(strategy) {
 
     SequencerPatterns.push(newPat);
     saveCustomPatterns();
-    populatePatterns();
+    populatePatterns(true);
     patternSelect.value = newPat.id;
     engine.seqPattern = newPat;
     engine._cachedMaskedPattern = null;
     engine._lastMaskParams = null;
     renderSequencerGrid();
+    drawWaveform();
     saveSettings();
 }
 
