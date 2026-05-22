@@ -553,6 +553,7 @@ async function init() {
             const rollPlayhead = document.querySelector('.piano-roll-playhead');
             if (rollPlayhead && engine.seqPattern) {
                 rollPlayhead.style.gridColumn = `${(stepNumber % engine.seqPattern.length) + 1}`;
+                centerPianoRollPlayhead(stepNumber % engine.seqPattern.length);
             }
         }
         updatePlayIcons();
@@ -2791,6 +2792,15 @@ function setStepPitchFromMidi(stepData, targetMidi) {
     stepData.melodicOffset = targetIdx - baseIdx;
 }
 
+function centerPianoRollPlayhead(stepNumber) {
+    const roll = document.querySelector('.piano-roll');
+    const lanes = document.querySelector('.piano-roll-lanes');
+    if (!roll || !lanes || !engine.seqPattern) return;
+    const stepWidth = lanes.scrollWidth / engine.seqPattern.length;
+    const playheadCenter = (stepNumber + 0.5) * stepWidth;
+    roll.scrollLeft = Math.max(0, playheadCenter - (roll.clientWidth / 2));
+}
+
 function renderPianoRoll(pattern) {
     seqGrid.innerHTML = '';
     seqGrid.style.gridTemplateColumns = '';
@@ -2805,8 +2815,9 @@ function renderPianoRoll(pattern) {
 
     const minMidi = 24;
     const maxMidi = 102;
-    const pitches = [];
-    for (let midi = maxMidi; midi >= minMidi; midi--) pitches.push(midi);
+    const pitches = ScaleQuantizer.getValidMidiNotes(engine.musicalKey, engine.musicalMode, -1, 9)
+        .filter(midi => midi >= minMidi && midi <= maxMidi)
+        .sort((a, b) => b - a);
     lanes.style.gridTemplateColumns = `repeat(${pattern.length}, minmax(22px, 1fr))`;
     lanes.style.gridTemplateRows = `repeat(${pitches.length}, var(--roll-row-height))`;
 
@@ -2863,12 +2874,14 @@ function renderPianoRoll(pattern) {
         if (!stepData || !stepData.active) return;
         const midi = getStepTargetMidi(stepData);
         if (midi === null || midi < minMidi || midi > maxMidi) return;
+        const pitchRow = pitches.indexOf(midi);
+        if (pitchRow === -1) return;
         const note = document.createElement('div');
         const duration = Math.max(1, Math.min(stepData.duration || 1, pattern.length - i));
         note.className = `piano-roll-note${stepData.isChord ? ' chord' : ''}`;
         note.dataset.rollStep = i;
         note.style.gridColumn = `${i + 1} / span ${duration}`;
-        note.style.gridRow = `${maxMidi - midi + 1}`;
+        note.style.gridRow = `${pitchRow + 1}`;
         note.textContent = PitchDetector.midiToNoteName(midi);
         note.title = `Step ${i + 1}, ${PitchDetector.midiToNoteName(midi)}, ${duration} step${duration === 1 ? '' : 's'}`;
         if (engine.seqIsPlaying && engine.seqCurrentStep >= i && engine.seqCurrentStep < i + duration) note.classList.add('playing');
@@ -2888,7 +2901,9 @@ function renderPianoRoll(pattern) {
     requestAnimationFrame(() => {
         const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
         const rowHeight = 12;
-        roll.scrollTop = Math.max(0, (maxMidi - Math.min(maxMidi, Math.max(minMidi, rootMidi + 12))) * rowHeight);
+        const rootRow = pitches.findIndex(midi => midi <= rootMidi + 12);
+        roll.scrollTop = Math.max(0, Math.max(0, rootRow) * rowHeight);
+        if (engine.seqIsPlaying) centerPianoRollPlayhead(engine.seqCurrentStep % pattern.length);
     });
     renderPads();
 }
