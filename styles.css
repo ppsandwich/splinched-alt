@@ -572,9 +572,8 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 
 .piano-roll-gridline {
-    position: absolute;
-    top: 0;
-    bottom: 0;
+    align-self: stretch;
+    justify-self: start;
     z-index: 1;
     pointer-events: none;
     transform: translateX(-1px);

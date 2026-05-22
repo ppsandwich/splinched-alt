@@ -2918,7 +2918,8 @@ function renderPianoRoll(pattern) {
     for (let s = 0; s < pattern.length; s += stepsPerBeat) {
         const gridLine = document.createElement('div');
         gridLine.className = `piano-roll-gridline ${s % stepsPerBar === 0 ? 'bar-start' : 'beat-start'}`;
-        gridLine.style.left = `calc(${s} * (100% / var(--roll-steps)))`;
+        gridLine.style.gridColumn = `${s + 1}`;
+        gridLine.style.gridRow = `1 / span ${pitches.length}`;
         lanes.appendChild(gridLine);
     }
 
