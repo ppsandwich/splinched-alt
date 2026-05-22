@@ -1330,7 +1330,7 @@ function generateAlgorithmicPattern(strategy) {
         }
 
         const newPat = {
-            id: 'drum_' + Date.now(),
+            id: 'drum_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
             name: strategy + ' Drums ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}),
             strategy: strategy,
             type: 'drum',
@@ -1344,6 +1344,8 @@ function generateAlgorithmicPattern(strategy) {
         populatePatterns();
         patternSelect.value = newPat.id;
         engine.seqPattern = newPat;
+        engine._cachedMaskedPattern = null;
+        engine._lastMaskParams = null;
         renderSequencerGrid();
         return;
     }
@@ -2265,7 +2267,7 @@ function generateAlgorithmicPattern(strategy) {
     addRunPreference();
 
     const newPat = {
-        id: 'algo_' + Date.now(),
+        id: 'algo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
         name: strategy + ' ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}),
         strategy: strategy,
         type: 'melodic',
@@ -2301,6 +2303,8 @@ function generateAlgorithmicPattern(strategy) {
     populatePatterns();
     patternSelect.value = newPat.id;
     engine.seqPattern = newPat;
+    engine._cachedMaskedPattern = null;
+    engine._lastMaskParams = null;
     renderSequencerGrid();
     saveSettings();
 }
