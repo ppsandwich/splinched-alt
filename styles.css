@@ -567,16 +567,27 @@ input[type=range]::-webkit-slider-runnable-track {
     background: rgba(99, 102, 241, 0.16);
 }
 
-.piano-roll-cell.beat-start {
-    border-left: 1px solid rgba(255, 255, 255, 0.13);
-}
-
-.piano-roll-cell.bar-start {
-    border-left: 2px solid rgba(16, 185, 129, 0.35);
-}
-
 .piano-roll-cell.octave-row {
     background: rgba(99, 102, 241, 0.05);
+}
+
+.piano-roll-gridline {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    pointer-events: none;
+    transform: translateX(-1px);
+}
+
+.piano-roll-gridline.beat-start {
+    width: 1px;
+    background: rgba(255, 255, 255, 0.13);
+}
+
+.piano-roll-gridline.bar-start {
+    width: 2px;
+    background: rgba(16, 185, 129, 0.35);
 }
 
 .piano-roll-note {

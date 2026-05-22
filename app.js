@@ -2873,6 +2873,7 @@ function renderPianoRoll(pattern) {
         .sort((a, b) => b - a);
     lanes.style.gridTemplateColumns = `repeat(${pattern.length}, minmax(22px, 1fr))`;
     lanes.style.gridTemplateRows = `repeat(${pitches.length}, var(--roll-row-height))`;
+    lanes.style.setProperty('--roll-steps', pattern.length);
 
     const stepsPerBeat = engine.stepsPerBeat || 4;
     let stepsPerBar = stepsPerBeat * 4;
@@ -2892,8 +2893,6 @@ function renderPianoRoll(pattern) {
             cell.className = 'piano-roll-cell';
             cell.dataset.rollStep = s;
             cell.dataset.midi = midi;
-            if (s % stepsPerBar === 0) cell.classList.add('bar-start');
-            else if (s % stepsPerBeat === 0) cell.classList.add('beat-start');
             if (midi % 12 === 0) cell.classList.add('octave-row');
             cell.addEventListener('click', () => {
                 const stepData = pattern.steps[s];
@@ -2916,6 +2915,13 @@ function renderPianoRoll(pattern) {
     });
 
     const maskedPattern = engine.getMaskedPattern();
+    for (let s = 0; s < pattern.length; s += stepsPerBeat) {
+        const gridLine = document.createElement('div');
+        gridLine.className = `piano-roll-gridline ${s % stepsPerBar === 0 ? 'bar-start' : 'beat-start'}`;
+        gridLine.style.left = `calc(${s} * (100% / var(--roll-steps)))`;
+        lanes.appendChild(gridLine);
+    }
+
     const playhead = document.createElement('div');
     playhead.className = 'piano-roll-playhead';
     lanes.appendChild(playhead);
