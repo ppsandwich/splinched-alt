@@ -900,6 +900,23 @@ class AudioEngine {
         clearTimeout(this.seqTimerID);
     }
 
+    _getSequencedTargetMidi(stepData, slice) {
+        if (!stepData || !slice || !slice.pitch || slice.pitch.midi <= 0) return null;
+        if (stepData.targetMidi !== undefined) return Math.max(24, Math.min(102, stepData.targetMidi));
+
+        const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
+        if (stepData.melodicOffset !== undefined) {
+            const closestMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode);
+            let idx = validNotes.indexOf(closestMidi);
+            if (idx !== -1) {
+                idx = Math.max(0, Math.min(validNotes.length - 1, idx + stepData.melodicOffset));
+                return Math.max(24, Math.min(102, validNotes[idx]));
+            }
+        }
+
+        return Math.max(24, Math.min(102, ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode)));
+    }
+
     _nextNote() {
         const secondsPerBeat = 60.0 / this.seqBpm;
         this.seqNextNoteTime += 0.25 * secondsPerBeat; // 16th notes
@@ -1289,40 +1306,10 @@ class AudioEngine {
 
             if (!isDrumHit && (!slice || this.slices.length === 0)) return;
 
+            const sequencedTargetMidi = (!isDrumHit && slice && slice.pitch && slice.pitch.midi > 0) ? this._getSequencedTargetMidi(stepData, slice) : null;
             let rate = 1.0;
-            if (!isDrumHit && slice && slice.pitch && slice.pitch.midi > 0) {
-                const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
-                
-                if (this.tuneEnabled) {
-                    if (stepData.targetMidi !== undefined) {
-                        rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, stepData.targetMidi);
-                    } else if (stepData.melodicOffset !== undefined) {
-                        // Absolute tuning for melodic patterns
-                        const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
-                        let baseIdx = validNotes.indexOf(rootMidi);
-                        if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
-                        
-                        let targetIdx = Math.max(0, Math.min(validNotes.length - 1, baseIdx + stepData.melodicOffset));
-                        let targetMidi = validNotes[targetIdx];
-                        targetMidi = Math.max(24, Math.min(102, targetMidi));
-                        rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, targetMidi);
-                    } else {
-                        // Auto-Tune behavior: snap to nearest scale note
-                        const targetMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode);
-                        rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, targetMidi);
-                    }
-                } else if (this.seqPattern.type === 'melodic' && stepData.melodicOffset !== undefined) {
-                    // Relative tuning for melodic patterns
-                    const closestMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode);
-                    let idx = validNotes.indexOf(closestMidi);
-                    if (idx !== -1) {
-                        idx = Math.max(0, Math.min(validNotes.length - 1, idx + stepData.melodicOffset));
-                        const noteDegree = validNotes[idx] % 12;
-                        let targetMidi = noteDegree + (this.musicalOctave + 4) * 12;
-                        targetMidi = Math.max(24, Math.min(102, targetMidi));
-                        rate = ScaleQuantizer.getPlaybackRate(closestMidi, targetMidi);
-                    }
-                }
+            if (this.tuneEnabled && sequencedTargetMidi !== null) {
+                rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, sequencedTargetMidi);
             }
 
             let ratchets = stepData.ratchets || 1;
@@ -1362,32 +1349,7 @@ class AudioEngine {
                     if (isDrumHit) {
                         this._createSynthDrumHit(stepData.instrument, t, holdDur, this.ctx, null, volMult * this.toneLevel);
                     } else if (slice && slice.pitch && slice.pitch.midi > 0) {
-                        let targetMidi = slice.pitch.midi;
-                        if (this.seqPattern.type === 'melodic' && stepData.melodicOffset !== undefined) {
-                            const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
-                            
-                            if (this.tuneEnabled && stepData.targetMidi !== undefined) {
-                                targetMidi = stepData.targetMidi;
-                            } else if (this.tuneEnabled) {
-                                // Match the absolute tuning of the sample
-                                const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
-                                let baseIdx = validNotes.indexOf(rootMidi);
-                                if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
-                                
-                                let targetIdx = Math.max(0, Math.min(validNotes.length - 1, baseIdx + stepData.melodicOffset));
-                                targetMidi = validNotes[targetIdx];
-                            } else {
-                                // Corrected relative tuning (no double-octave)
-                                const closestMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode);
-                                let idx = validNotes.indexOf(closestMidi);
-                                if (idx !== -1) {
-                                    idx = Math.max(0, Math.min(validNotes.length - 1, idx + stepData.melodicOffset));
-                                    const noteDegree = validNotes[idx] % 12;
-                                    targetMidi = noteDegree + (this.musicalOctave + 4) * 12;
-                                }
-                            }
-                            targetMidi = Math.max(24, Math.min(102, targetMidi));
-                        }
+                        const targetMidi = sequencedTargetMidi !== null ? sequencedTargetMidi : slice.pitch.midi;
                         
                         const strategy = this.seqPattern.strategy || 'default';
                         this._createTone(targetMidi, t, holdDur, this.ctx, null, volMult * this.toneLevel, isLong, strategy);
@@ -1551,40 +1513,10 @@ class AudioEngine {
 
                     if (!isDrumHit && (!slice || this.slices.length === 0)) return;
 
+                    const sequencedTargetMidi = (!isDrumHit && slice && slice.pitch && slice.pitch.midi > 0) ? this._getSequencedTargetMidi(stepData, slice) : null;
                     let rate = 1.0;
-                    if (!isDrumHit && slice && slice.pitch && slice.pitch.midi > 0) {
-                        const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
-                        
-                        if (this.tuneEnabled) {
-                            if (stepData.targetMidi !== undefined) {
-                                rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, stepData.targetMidi);
-                            } else if (stepData.melodicOffset !== undefined) {
-                                // Absolute tuning for melodic patterns
-                                const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
-                                let baseIdx = validNotes.indexOf(rootMidi);
-                                if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
-                                
-                                let targetIdx = Math.max(0, Math.min(validNotes.length - 1, baseIdx + stepData.melodicOffset));
-                                let targetMidi = validNotes[targetIdx];
-                                targetMidi = Math.max(24, Math.min(102, targetMidi));
-                                rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, targetMidi);
-                            } else {
-                                // Auto-Tune behavior: snap to nearest scale note
-                                const targetMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode);
-                                rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, targetMidi);
-                            }
-                        } else if (this.seqPattern.type === 'melodic' && stepData.melodicOffset !== undefined) {
-                            // Relative tuning for melodic patterns
-                            const closestMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode);
-                            let idx = validNotes.indexOf(closestMidi);
-                            if (idx !== -1) {
-                                idx = Math.max(0, Math.min(validNotes.length - 1, idx + stepData.melodicOffset));
-                                const noteDegree = validNotes[idx] % 12;
-                                let targetMidi = noteDegree + (this.musicalOctave + 4) * 12;
-                                targetMidi = Math.max(24, Math.min(102, targetMidi));
-                                rate = ScaleQuantizer.getPlaybackRate(closestMidi, targetMidi);
-                            }
-                        }
+                    if (this.tuneEnabled && sequencedTargetMidi !== null) {
+                        rate = ScaleQuantizer.getPlaybackRate(slice.pitch.midi, sequencedTargetMidi);
                     }
 
 
@@ -1622,30 +1554,7 @@ class AudioEngine {
                             if (isDrumHit) {
                                 this._createSynthDrumHit(stepData.instrument, t, holdDur, offlineCtx, finalDest, volMult * this.toneLevel);
                             } else if (slice && slice.pitch && slice.pitch.midi > 0) {
-                                let targetMidi = slice.pitch.midi;
-                                if (this.seqPattern.type === 'melodic' && stepData.melodicOffset !== undefined) {
-                                    const validNotes = ScaleQuantizer.getValidMidiNotes(this.musicalKey, this.musicalMode, -1, 9);
-                                    
-                                    if (this.tuneEnabled && stepData.targetMidi !== undefined) {
-                                        targetMidi = stepData.targetMidi;
-                                    } else if (this.tuneEnabled) {
-                                        const rootMidi = ScaleQuantizer.NOTES.indexOf(this.musicalKey) + (this.musicalOctave + 4) * 12;
-                                        let baseIdx = validNotes.indexOf(rootMidi);
-                                        if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
-                                        
-                                        let targetIdx = Math.max(0, Math.min(validNotes.length - 1, baseIdx + stepData.melodicOffset));
-                                        targetMidi = validNotes[targetIdx];
-                                    } else {
-                                        const closestMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, this.musicalKey, this.musicalMode);
-                                        let idx = validNotes.indexOf(closestMidi);
-                                        if (idx !== -1) {
-                                            idx = Math.max(0, Math.min(validNotes.length - 1, idx + stepData.melodicOffset));
-                                            const noteDegree = validNotes[idx] % 12;
-                                            targetMidi = noteDegree + (this.musicalOctave + 4) * 12;
-                                        }
-                                    }
-                                    targetMidi = Math.max(24, Math.min(102, targetMidi));
-                                }
+                                const targetMidi = sequencedTargetMidi !== null ? sequencedTargetMidi : slice.pitch.midi;
                                 const strategy = this.seqPattern.strategy || 'default';
                                 this._createTone(targetMidi, t, holdDur, offlineCtx, finalDest, volMult * this.toneLevel, isLong, strategy);
                                 if (isChordTrigger) {
