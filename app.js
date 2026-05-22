@@ -3140,16 +3140,23 @@ function drawWaveform() {
 
     const duration = engine.buffer.duration;
     
-    // Find active slices from masked pattern
+    // Highlight slices explicitly assigned to the pattern, not masked playback variants.
     const activeSliceIds = new Set();
-    const maskedPattern = engine.getMaskedPattern();
-    if (maskedPattern) {
-        maskedPattern.forEach((s, idx) => {
-            if (s.active && engine.slices.length > 0) {
-                const sliceIdLookup = s.sliceId !== undefined ? s.sliceId : idx;
-                activeSliceIds.add(sliceIdLookup % engine.slices.length);
-            }
-        });
+    if (engine.seqPattern && engine.slices.length > 0) {
+        if (engine.seqPattern.type === 'drum' && engine.seqPattern.drumTracks) {
+            engine.seqPattern.drumTracks.forEach(track => {
+                if (track.steps && track.steps.some(step => step && step.active)) {
+                    activeSliceIds.add((track.sliceId || 0) % engine.slices.length);
+                }
+            });
+        } else if (engine.seqPattern.steps) {
+            engine.seqPattern.steps.forEach((s, idx) => {
+                if (s && s.active) {
+                    const sliceIdLookup = s.sliceId !== undefined ? s.sliceId : idx;
+                    activeSliceIds.add(sliceIdLookup % engine.slices.length);
+                }
+            });
+        }
     }
 
     ctx.strokeStyle = '#10b981'; 
