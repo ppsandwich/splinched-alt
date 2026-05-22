@@ -3134,6 +3134,31 @@ function triggerPad(padIndex) {
     }, 100);
 }
 
+function getAssignedPatternSliceIds(pattern = engine.seqPattern) {
+    const assignedSliceIds = new Set();
+    if (!pattern || !engine.slices || engine.slices.length === 0) return assignedSliceIds;
+
+    if (pattern.type === 'drum' && pattern.drumTracks) {
+        pattern.drumTracks.forEach(track => {
+            if (track.steps && track.steps.some(step => step && step.active)) {
+                assignedSliceIds.add((track.sliceId || 0) % engine.slices.length);
+            }
+        });
+        return assignedSliceIds;
+    }
+
+    if (pattern.steps) {
+        pattern.steps.forEach((step, idx) => {
+            if (step && step.active) {
+                const sliceIdLookup = step.sliceId !== undefined ? step.sliceId : idx;
+                assignedSliceIds.add(sliceIdLookup % engine.slices.length);
+            }
+        });
+    }
+
+    return assignedSliceIds;
+}
+
 function drawWaveform() {
     if (!engine.buffer) return;
 
@@ -3161,23 +3186,7 @@ function drawWaveform() {
     const duration = engine.buffer.duration;
     
     // Highlight slices explicitly assigned to the pattern, not masked playback variants.
-    const activeSliceIds = new Set();
-    if (engine.seqPattern && engine.slices.length > 0) {
-        if (engine.seqPattern.type === 'drum' && engine.seqPattern.drumTracks) {
-            engine.seqPattern.drumTracks.forEach(track => {
-                if (track.steps && track.steps.some(step => step && step.active)) {
-                    activeSliceIds.add((track.sliceId || 0) % engine.slices.length);
-                }
-            });
-        } else if (engine.seqPattern.steps) {
-            engine.seqPattern.steps.forEach((s, idx) => {
-                if (s && s.active) {
-                    const sliceIdLookup = s.sliceId !== undefined ? s.sliceId : idx;
-                    activeSliceIds.add(sliceIdLookup % engine.slices.length);
-                }
-            });
-        }
-    }
+    const activeSliceIds = getAssignedPatternSliceIds();
 
     ctx.strokeStyle = '#10b981'; 
     ctx.lineWidth = 1;
@@ -3187,7 +3196,7 @@ function drawWaveform() {
         const endX = (slice.end / duration) * width;
         const sliceWidth = endX - x;
         
-        if (activeSliceIds.has(slice.id)) {
+        if (activeSliceIds.has(index)) {
             ctx.fillStyle = 'rgba(16, 185, 129, 0.2)'; // Faint green highlight
             ctx.fillRect(x, 0, sliceWidth, height);
         }
