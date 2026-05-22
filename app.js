@@ -2502,6 +2502,11 @@ function renderSequencerGrid() {
         drumPaginationWrapper.style.display = 'none';
     }
 
+    if (sequencerDisplayMode === 'piano-roll') {
+        renderPianoRoll(pattern);
+        return;
+    }
+
     const columns = Math.min(pattern.length, 16);
     seqGrid.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
     seqGrid.innerHTML = '';
