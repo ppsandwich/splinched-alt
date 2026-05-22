@@ -507,10 +507,10 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 
 .piano-roll {
-    --roll-row-height: 24px;
+    --roll-row-height: 12px;
     display: grid;
     grid-template-columns: 72px minmax(0, 1fr);
-    max-height: calc(var(--roll-row-height) * 24 + 2px);
+    max-height: 302px;
     overflow: auto;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 10px;
@@ -533,7 +533,7 @@ input[type=range]::-webkit-slider-runnable-track {
     justify-content: flex-end;
     padding: 0 0.5rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    font-size: 0.65rem;
+    font-size: 0.5rem;
     font-weight: 700;
     color: rgba(226, 232, 240, 0.8);
     user-select: none;
@@ -582,21 +582,30 @@ input[type=range]::-webkit-slider-runnable-track {
 .piano-roll-note {
     z-index: 2;
     align-self: center;
-    height: 15px;
-    margin: 4px 2px;
-    padding: 0 0.45rem;
+    height: 8px;
+    margin: 2px 1px;
+    padding: 0 0.25rem;
     display: flex;
     align-items: center;
     overflow: hidden;
     border-radius: 999px;
     background: linear-gradient(90deg, var(--accent-secondary), #10b981);
     color: white;
-    font-size: 0.55rem;
+    font-size: 0.45rem;
     font-weight: 800;
     letter-spacing: 0.02em;
     box-shadow: 0 0 12px rgba(99, 102, 241, 0.5);
     cursor: pointer;
     user-select: none;
+}
+
+.piano-roll-playhead {
+    z-index: 4;
+    pointer-events: none;
+    width: 2px;
+    justify-self: start;
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0), var(--accent-primary), rgba(16, 185, 129, 0));
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.9);
 }
 
 .piano-roll-note.chord {

@@ -550,6 +550,10 @@ async function init() {
             if (stepEl) stepEl.classList.add('playing');
             const rollStepEls = document.querySelectorAll(`[data-roll-step="${stepNumber}"]`);
             rollStepEls.forEach(el => el.classList.add('playing'));
+            const rollPlayhead = document.querySelector('.piano-roll-playhead');
+            if (rollPlayhead && engine.seqPattern) {
+                rollPlayhead.style.gridColumn = `${(stepNumber % engine.seqPattern.length) + 1}`;
+            }
         }
         updatePlayIcons();
     };
@@ -2804,6 +2808,7 @@ function renderPianoRoll(pattern) {
     const pitches = [];
     for (let midi = maxMidi; midi >= minMidi; midi--) pitches.push(midi);
     lanes.style.gridTemplateColumns = `repeat(${pattern.length}, minmax(22px, 1fr))`;
+    lanes.style.gridTemplateRows = `repeat(${pitches.length}, var(--roll-row-height))`;
 
     const stepsPerBeat = engine.stepsPerBeat || 4;
     let stepsPerBar = stepsPerBeat * 4;
@@ -2847,6 +2852,12 @@ function renderPianoRoll(pattern) {
     });
 
     const maskedPattern = engine.getMaskedPattern();
+    const playhead = document.createElement('div');
+    playhead.className = 'piano-roll-playhead';
+    playhead.style.gridColumn = `${(engine.seqCurrentStep % pattern.length) + 1}`;
+    playhead.style.gridRow = `1 / span ${pitches.length}`;
+    lanes.appendChild(playhead);
+
     pattern.steps.forEach((baseStepData, i) => {
         const stepData = maskedPattern && maskedPattern.length > i ? maskedPattern[i] : baseStepData;
         if (!stepData || !stepData.active) return;
@@ -2876,7 +2887,7 @@ function renderPianoRoll(pattern) {
     seqGrid.appendChild(roll);
     requestAnimationFrame(() => {
         const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
-        const rowHeight = 24;
+        const rowHeight = 12;
         roll.scrollTop = Math.max(0, (maxMidi - Math.min(maxMidi, Math.max(minMidi, rootMidi + 12))) * rowHeight);
     });
     renderPads();
