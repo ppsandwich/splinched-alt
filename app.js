@@ -213,6 +213,7 @@ const toneLevelSlider = document.getElementById('seq-tone-level');
 const valToneLevel = document.getElementById('val-tone-level');
 const chordsCheck = document.getElementById('seq-tone-chords');
 const moreLongNotesCheck = document.getElementById('seq-more-long-notes');
+const moreRunsCheck = document.getElementById('seq-more-runs');
 const contrastCheck = document.getElementById('seq-contrast');
 const tuneCheck = document.getElementById('seq-tune');
 const partToggle = document.getElementById('seq-part-toggle');
@@ -920,6 +921,15 @@ function setupEventListeners() {
         });
     }
 
+    if (moreRunsCheck) {
+        moreRunsCheck.addEventListener('change', (e) => {
+            engine.moreRuns = e.target.checked;
+            saveSettings();
+            const currentStrategy = Object.keys(algoButtons).find(k => algoButtons[k] && algoButtons[k].classList.contains('btn-primary')) || 'Harmonic';
+            generateAlgorithmicPattern(currentStrategy);
+        });
+    }
+
     if (contrastCheck) {
         contrastCheck.addEventListener('change', (e) => {
             engine.contrastEnabled = e.target.checked;
@@ -1397,6 +1407,36 @@ function generateAlgorithmicPattern(strategy) {
         if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
         
         return optimizedIdx - baseIdx;
+    };
+
+    const addRunPreference = () => {
+        if (!engine.moreRuns || steps.length === 0) return;
+        const runChance = 0.58;
+        const maxRunSteps = 3;
+
+        for (let idx = 0; idx < steps.length - 1; idx++) {
+            const step = steps[idx];
+            if (!step || !step.active || (step.duration || 1) > 1 || Math.random() > runChance) continue;
+
+            let previous = step;
+            for (let run = 1; run <= maxRunSteps && idx + run < steps.length; run++) {
+                const targetStep = steps[idx + run];
+                if (!targetStep || targetStep.active) break;
+                if (run > 1 && Math.random() > 0.65) break;
+
+                const nextSliceId = engine.slices.length > 1 ? ((previous.sliceId || 0) + 1) % engine.slices.length : (previous.sliceId || 0);
+                const nextOffset = (previous.melodicOffset || 0) + (Math.random() < 0.75 ? 1 : -1);
+                steps[idx + run] = {
+                    step: idx + run,
+                    active: true,
+                    duration: 1,
+                    isChord: false,
+                    sliceId: nextSliceId,
+                    melodicOffset: nextOffset
+                };
+                previous = steps[idx + run];
+            }
+        }
     };
 
     let i = 0;
@@ -2222,6 +2262,8 @@ function generateAlgorithmicPattern(strategy) {
             }
         }
     }
+
+    addRunPreference();
 
     const newPat = {
         id: 'algo_' + Date.now(),
@@ -3367,6 +3409,7 @@ function saveSettings() {
         timbre: timbreSelect ? timbreSelect.value : 'pure-sine',
         autoTimbre: autoTimbreEnabled,
         moreLongNotes: moreLongNotesCheck ? moreLongNotesCheck.checked : false,
+        moreRuns: moreRunsCheck ? moreRunsCheck.checked : false,
         contrast: contrastCheck ? contrastCheck.checked : false,
         tune: tuneCheck ? tuneCheck.checked : false,
         sliceAssignMode: engine.sliceAssignMode || 'fit',
@@ -3447,6 +3490,9 @@ function loadSettings() {
             if (moreLongNotesCheck) {
                 moreLongNotesCheck.checked = !!settings.moreLongNotes;
             }
+            if (moreRunsCheck) {
+                moreRunsCheck.checked = !!settings.moreRuns;
+            }
             if (contrastCheck) {
                 contrastCheck.checked = !!settings.contrast;
             }
@@ -3456,6 +3502,7 @@ function loadSettings() {
             engine.toneLevel = toLogPercent(parseInt(toneLevelSlider.value));
             engine.chordsEnabled = chordsCheck.checked;
             engine.moreLongNotes = moreLongNotesCheck ? moreLongNotesCheck.checked : false;
+            engine.moreRuns = moreRunsCheck ? moreRunsCheck.checked : false;
             engine.contrastEnabled = contrastCheck ? contrastCheck.checked : false;
             if (tuneCheck) {
                 tuneCheck.checked = !!settings.tune;
