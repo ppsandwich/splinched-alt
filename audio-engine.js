@@ -453,6 +453,54 @@ class AudioEngine {
         return null;
     }
 
+    async prepareTunedSliceCacheForPattern(pattern = this.seqPattern) {
+        if (!this.tuneEnabled || !pattern || !this.slices || this.slices.length === 0) return;
+
+        const pairs = new Map();
+        const collectStep = (stepData, stepNumber) => {
+            if (!stepData || !stepData.active || stepData.disabled || stepData.instrument !== undefined) return;
+            const sliceIdLookup = stepData.sliceId !== undefined ? stepData.sliceId : stepNumber;
+            const sliceId = sliceIdLookup % this.slices.length;
+            const slice = this.slices[sliceId];
+            if (!slice || !slice.pitch || slice.pitch.midi <= 0) return;
+
+            const targetMidi = this._getSequencedTargetMidi(stepData, slice);
+            if (targetMidi === null) return;
+            pairs.set(this._getTunedSliceCacheKey(sliceId, targetMidi), { sliceId, targetMidi });
+
+            if (this.chordsEnabled && stepData.isChord) {
+                [3, 4, 7].forEach((semi, idx) => {
+                    const curSliceId = (sliceId + idx + 1) % this.slices.length;
+                    const curSlice = this.slices[curSliceId];
+                    if (!curSlice || !curSlice.pitch || curSlice.pitch.midi <= 0) return;
+                    const voiceTargetMidi = targetMidi + semi;
+                    pairs.set(this._getTunedSliceCacheKey(curSliceId, voiceTargetMidi), { sliceId: curSliceId, targetMidi: voiceTargetMidi });
+                });
+            }
+        };
+
+        if (pattern.type === 'drum') return;
+
+        const maskedPattern = this.getMaskedPattern();
+        maskedPattern.forEach((step, idx) => collectStep(step, idx));
+
+        if (this.contrastEnabled && this.contrastPattern) {
+            const maskedContrast = this.getMaskedContrastPattern();
+            maskedContrast.forEach((step, idx) => collectStep(step, idx));
+        }
+
+        await Promise.all(Array.from(pairs.values()).map(async ({ sliceId, targetMidi }) => {
+            const key = this._getTunedSliceCacheKey(sliceId, targetMidi);
+            const cached = this.tunedSliceCache.get(key);
+            if (cached && cached.status === 'ready') return;
+
+            this.tunedSliceCache.set(key, { status: 'pending' });
+            const buffer = await this._renderTunedSliceBuffer(sliceId, targetMidi);
+            if (buffer) this.tunedSliceCache.set(key, { status: 'ready', buffer });
+            else this.tunedSliceCache.delete(key);
+        }));
+    }
+
     async _renderTunedSliceBuffer(sliceId, targetMidi) {
         const slice = this.slices[sliceId];
         if (!slice || !this.buffer || !slice.pitch || slice.pitch.midi <= 0 || targetMidi === null) return null;
@@ -557,6 +605,14 @@ class AudioEngine {
         }
 
         return source;
+    }
+
+    _triggerTunedOrRateSource(sliceId, time, playbackRate, targetMidi, ctx = this.ctx, destination = null, holdDur = 0, gainMult = 1.0, isLong = false) {
+        const tunedBuffer = this.tuneEnabled && targetMidi !== null ? this._getTunedSliceBuffer(sliceId, targetMidi) : null;
+        if (tunedBuffer) {
+            return this._createBufferSource(tunedBuffer, sliceId, time, ctx, destination, holdDur, gainMult, isLong);
+        }
+        return this._createSource(sliceId, time, playbackRate, ctx, destination, holdDur, gainMult, isLong);
     }
 
 
@@ -1465,11 +1521,7 @@ class AudioEngine {
 
                 if (this.sampleLevel > 0 && slice && this.slices.length > 0) {
                     const triggerSample = (targetSliceIdx, pitchRate, targetMidi = null) => {
-                        const tunedBuffer = this.tuneEnabled && targetMidi !== null ? this._getTunedSliceBuffer(targetSliceIdx, targetMidi) : null;
-                        if (tunedBuffer) {
-                            return this._createBufferSource(tunedBuffer, targetSliceIdx, t, this.ctx, null, holdDur, volMult * this.sampleLevel, isLong);
-                        }
-                        return this._createSource(targetSliceIdx, t, pitchRate, this.ctx, null, holdDur, volMult * this.sampleLevel, isLong);
+                        return this._triggerTunedOrRateSource(targetSliceIdx, t, pitchRate, targetMidi, this.ctx, null, holdDur, volMult * this.sampleLevel, isLong);
                     };
                     triggerSample(sliceId, rate, sequencedTargetMidi);
                     
@@ -1556,6 +1608,7 @@ class AudioEngine {
     
     async renderSequenceToBuffer(includeEffects = false) {
         if (!this.seqPattern || this.slices.length === 0 || !this.buffer) return null;
+        await this.prepareTunedSliceCacheForPattern(this.seqPattern);
         
         const secondsPerBeat = 60.0 / this.seqBpm;
         const stepDuration = 0.25 * secondsPerBeat;
@@ -1679,7 +1732,7 @@ class AudioEngine {
                         const holdDur = ratchetSpacing * 0.9;
                         
                         if (this.sampleLevel > 0 && slice && this.slices.length > 0) {
-                            this._createSource(sliceId, t, rate, offlineCtx, finalDest, holdDur, volMult * this.sampleLevel, isLong);
+                            this._triggerTunedOrRateSource(sliceId, t, rate, sequencedTargetMidi, offlineCtx, finalDest, holdDur, volMult * this.sampleLevel, isLong);
                             if (isChordTrigger) {
                                 const intervals = [3, 4, 7];
                                 intervals.forEach((semi, idx) => {
@@ -1691,7 +1744,8 @@ class AudioEngine {
                                         let voiceTargetMidi = rootTargetMidi + semi;
                                         curRate = ScaleQuantizer.getPlaybackRate(curSlice.pitch.midi, voiceTargetMidi);
                                     }
-                                    this._createSource(curSliceId, t, curRate, offlineCtx, finalDest, holdDur, volMult * this.sampleLevel, isLong);
+                                    const curTargetMidi = curSlice && curSlice.pitch && curSlice.pitch.midi > 0 ? curSlice.pitch.midi + (Math.log2(curRate) * 12) : null;
+                                    this._triggerTunedOrRateSource(curSliceId, t, curRate, curTargetMidi, offlineCtx, finalDest, holdDur, volMult * this.sampleLevel, isLong);
                                 });
                             }
                         }

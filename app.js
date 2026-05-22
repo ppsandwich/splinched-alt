@@ -186,6 +186,7 @@ const btnExportMidiChords = document.getElementById('btn-export-midi-chords');
 const btnExportMidiDrumGlobal = document.getElementById('btn-export-midi-drum');
 const filenameDisplay = document.getElementById('filename-display');
 const midiStatus = document.getElementById('midi-status');
+const btnResetDefaults = document.getElementById('btn-reset-defaults');
 const autoKeyDisplay = document.getElementById('auto-key-display');
 const detectedKeyValue = document.getElementById('detected-key-value');
 
@@ -310,6 +311,40 @@ const SLIDER_DEFAULTS = {
     'seq-sample-level': fromLogPercent(1.0),
     'seq-tone-level': fromLogPercent(0.04),
     'adsr-deviation': 50
+};
+
+const DEFAULT_SETTINGS = {
+    algo: 'transient',
+    slices: '32',
+    key: 'A',
+    mode: 'aeolian',
+    octave: '0',
+    choke: false,
+    pattern: '0',
+    bpm: '120',
+    kick: false,
+    chords: false,
+    part: 'chorus',
+    reverb: '0',
+    delay: '250',
+    distort: '0',
+    smartComp: false,
+    eqLow: '0',
+    eqMid: '0',
+    eqHigh: '0',
+    autoBpm: true,
+    timbre: 'pure-sine',
+    autoTimbre: true,
+    moreLongNotes: false,
+    moreRuns: false,
+    moreSliceDiversity: false,
+    contrast: false,
+    tune: false,
+    sliceAssignMode: 'fit',
+    sequencerMode: 'melody',
+    sequencerDisplayMode: 'piano-roll',
+    meter: '4/4',
+    length: '64'
 };
 
 function updateSliderUI(slider) {
