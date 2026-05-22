@@ -1365,7 +1365,7 @@ function generateAlgorithmicPattern(strategy) {
     };
 
     let seqSliceCounter = 0;
-    const isSeqMode = engine.sliceAssignMode === 'sequential';
+    const isSeqMode = engine.sliceAssignMode === 'sequential' || sequencerDisplayMode === 'piano-roll';
 
     const findBestSlice = (targetIdx) => {
         if (isSeqMode) {
