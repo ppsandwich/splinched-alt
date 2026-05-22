@@ -1429,6 +1429,19 @@ function generateAlgorithmicPattern(strategy) {
         return optimizedIdx - baseIdx;
     };
 
+    const getTargetMidi = (currentIdx) => {
+        return validNotes[getOptimizedIdx(currentIdx)];
+    };
+
+    const createMelodicStep = (step, currentIdx, sliceId, extra = {}) => ({
+        step,
+        active: true,
+        sliceId,
+        melodicOffset: getOffset(currentIdx, sliceId),
+        targetMidi: getTargetMidi(currentIdx),
+        ...extra
+    });
+
     const addRunPreference = () => {
         if (!engine.moreRuns || steps.length === 0) return;
         const runChance = 0.58;
@@ -1446,13 +1459,17 @@ function generateAlgorithmicPattern(strategy) {
 
                 const nextSliceId = engine.slices.length > 1 ? ((previous.sliceId || 0) + 1) % engine.slices.length : (previous.sliceId || 0);
                 const nextOffset = (previous.melodicOffset || 0) + (Math.random() < 0.75 ? 1 : -1);
+                const nextTargetMidi = previous.targetMidi !== undefined
+                    ? ScaleQuantizer.quantizeMidi(previous.targetMidi + (nextOffset > (previous.melodicOffset || 0) ? 2 : -2), engine.musicalKey, engine.musicalMode)
+                    : getStepTargetMidi({ ...previous, sliceId: nextSliceId, melodicOffset: nextOffset });
                 steps[idx + run] = {
                     step: idx + run,
                     active: true,
                     duration: 1,
                     isChord: false,
                     sliceId: nextSliceId,
-                    melodicOffset: nextOffset
+                    melodicOffset: nextOffset,
+                    targetMidi: nextTargetMidi
                 };
                 previous = steps[idx + run];
             }
@@ -1472,7 +1489,7 @@ function generateAlgorithmicPattern(strategy) {
                 if (Math.abs(interval) >= 3) lastLeap = interval; else lastLeap = 0;
                 currentIdx = Math.max(vMinIdx, Math.min(vMaxIdx, currentIdx + interval));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1487,7 +1504,7 @@ function generateAlgorithmicPattern(strategy) {
                 const scaleJump = [1, 2, 4, 7][Math.floor(Math.random() * 4)] * (Math.random() > 0.5 ? 1 : -1);
                 currentIdx = Math.max(0, Math.min(validNotes.length - 1, currentIdx + scaleJump));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1506,7 +1523,7 @@ function generateAlgorithmicPattern(strategy) {
                 const currentIdx = rootIdx + arpeggio[arpIdx % arpeggio.length];
                 arpIdx++;
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1522,7 +1539,7 @@ function generateAlgorithmicPattern(strategy) {
                 let isChord = duration >= 3 && Math.random() < 0.8;
                 const currentIdx = rootIdx + chordTones[Math.floor(Math.random() * chordTones.length)] + (Math.floor(i / 8) * 2);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1541,7 +1558,7 @@ function generateAlgorithmicPattern(strategy) {
                 currentIdx = Math.max(vMinIdx, Math.min(vMaxIdx, currentIdx + (dir * amount)));
                 lastDir = dir;
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1554,7 +1571,7 @@ function generateAlgorithmicPattern(strategy) {
                 let isChord = duration >= 3 && Math.random() < 0.5;
                 const currentIdx = vMinIdx + (Math.floor(Math.random() * (vMaxIdx - vMinIdx + 1)));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1579,7 +1596,7 @@ function generateAlgorithmicPattern(strategy) {
             if (source.active) {
                 const sliceId = findBestSlice(source.idx);
                 const isChord = source.duration >= 3 && Math.random() < 0.4;
-                steps.push({ step: j, active: true, duration: source.duration, isChord, sliceId, melodicOffset: getOffset(source.idx, sliceId) });
+                steps.push(createMelodicStep(j, source.idx, sliceId, { duration: source.duration, isChord }));
                 for (let k = 1; k < source.duration; k++) steps.push({ step: j + k, active: false });
                 j += (source.duration - 1);
             } else steps.push({ step: j, active: false });
@@ -1595,7 +1612,7 @@ function generateAlgorithmicPattern(strategy) {
                 const isChord = duration >= 3 && Math.random() < 0.5;
                 const targetIdx = isPedal ? rootIdx : (currentIdx = Math.max(0, Math.min(validNotes.length - 1, currentIdx + Math.floor(Math.random() * 3) - 1)));
                 const sliceId = findBestSlice(targetIdx);
-                steps.push({ step: j, active: true, duration, isChord, sliceId, melodicOffset: getOffset(targetIdx, sliceId) });
+                steps.push(createMelodicStep(j, targetIdx, sliceId, { duration, isChord }));
                 if (duration > 1) { for (let k = 1; k < duration; k++) steps.push({ step: j + k, active: false }); j += (duration - 1); }
             } else steps.push({ step: j, active: false });
         }
@@ -1608,7 +1625,7 @@ function generateAlgorithmicPattern(strategy) {
                 const isChord = duration >= 3 && Math.random() < 0.4;
                 const currentIdx = rootIdx + ((j ^ (j >> 3)) % 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, duration, isChord, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { duration, isChord }));
                 if (duration > 1) { for (let k = 1; k < duration; k++) steps.push({ step: j + k, active: false }); j += (duration - 1); }
             } else steps.push({ step: j, active: false });
         }
@@ -1628,7 +1645,7 @@ function generateAlgorithmicPattern(strategy) {
             if (row[j] && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Fibonacci') {
@@ -1639,7 +1656,7 @@ function generateAlgorithmicPattern(strategy) {
             if (fibs.has(j) && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Anchor') {
@@ -1649,7 +1666,7 @@ function generateAlgorithmicPattern(strategy) {
             if ((isAnchor || Math.random() < density) && Math.random() < 0.8) {
                 const targetIdx = isAnchor ? rootIdx : rootIdx + [2, 4, 7, 9, 11][Math.floor(Math.random() * 5)];
                 const sliceId = findBestSlice(targetIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(targetIdx, sliceId) });
+                steps.push(createMelodicStep(j, targetIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Acid') {
@@ -1665,7 +1682,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.5) {
                 currentIdx = Math.max(rootIdx, Math.min(rootIdx + 24, currentIdx + dir));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId));
             } else steps.push({ step: i, active: false });
             runLeft--;
         }
@@ -1676,7 +1693,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density) {
                 const currentIdx = motif[(i + Math.floor(i / 8)) % motif.length];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId));
             } else steps.push({ step: i, active: false });
         }
     } else if (strategy === 'Motif') {
@@ -1687,7 +1704,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density) {
                 const currentIdx = boxBase + Math.floor(Math.random() * 5);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId));
             } else steps.push({ step: i, active: false });
         }
     } else if (strategy === 'Drill') {
@@ -1699,7 +1716,7 @@ function generateAlgorithmicPattern(strategy) {
                 const currentIdx = rootIdx + [0, 1, 3, 4, 6][Math.floor(Math.random() * 5)];
                 const sliceId = findBestSlice(currentIdx);
                 const ratchets = (i % 8 === 6) ? 3 : 1; // Drill triplets
-                steps.push({ step: i, active: true, duration, sliceId, ratchets, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, ratchets }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1712,7 +1729,7 @@ function generateAlgorithmicPattern(strategy) {
                 const ratchets = Math.random() > 0.7 ? [2, 4, 8][Math.floor(Math.random() * 3)] : 1;
                 const currentIdx = rootIdx + (j % 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, ratchets, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { ratchets }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Trance') {
@@ -1722,7 +1739,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.8) {
                 const currentIdx = rootIdx + arp[j % arp.length];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'House') {
@@ -1732,7 +1749,7 @@ function generateAlgorithmicPattern(strategy) {
             if (isOffbeat || Math.random() < density) {
                 const currentIdx = rootIdx + (j % 2 === 0 ? 0 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Vapor') {
@@ -1743,7 +1760,7 @@ function generateAlgorithmicPattern(strategy) {
                 duration = Math.min(duration, len - i);
                 const currentIdx = rootIdx + (Math.floor(Math.random() * 24) - 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord: true }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1755,7 +1772,7 @@ function generateAlgorithmicPattern(strategy) {
             if (isDriving && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 8 === 0 ? 0 : 7);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Garage') {
@@ -1765,7 +1782,7 @@ function generateAlgorithmicPattern(strategy) {
                 const microTiming = (j % 2 !== 0) ? (Math.random() * 0.02 + 0.01) : 0;
                 const currentIdx = rootIdx + [0, 2, 5, 7, 10][Math.floor(Math.random() * 5)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, microTiming, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { microTiming }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Samba') {
@@ -1775,7 +1792,7 @@ function generateAlgorithmicPattern(strategy) {
             if (accents.includes(j % 16) || Math.random() < density) {
                 const currentIdx = rootIdx + (j % 16);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Industrial') {
@@ -1784,7 +1801,7 @@ function generateAlgorithmicPattern(strategy) {
             if (j % 2 === 0 && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (Math.random() > 0.8 ? 1 : 0);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Trap') {
@@ -1794,7 +1811,7 @@ function generateAlgorithmicPattern(strategy) {
                 const ratchets = (Math.random() > 0.8) ? [2, 3, 4, 6][Math.floor(Math.random() * 4)] : 1;
                 const currentIdx = rootIdx + [0, 2, 3, 5, 7][Math.floor(Math.random() * 5)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, ratchets, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { ratchets }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Folk') {
@@ -1804,7 +1821,7 @@ function generateAlgorithmicPattern(strategy) {
             const bar = Math.floor(i / 16);
             const currentIdx = rootIdx + progression[bar % progression.length] + [0, 2, 4, 7][Math.floor(Math.random() * 4)];
             const sliceId = findBestSlice(currentIdx);
-            steps.push({ step: i, active: true, duration: 2, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+            steps.push(createMelodicStep(i, currentIdx, sliceId, { duration: 2 }));
             steps.push({ step: i + 1, active: false });
             i += 2;
         }
@@ -1815,7 +1832,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (isOctave ? 0 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Grime') {
@@ -1824,7 +1841,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 0.6) {
                 const currentIdx = rootIdx + [0, 1, 13][Math.floor(Math.random() * 3)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Neo-Soul') {
@@ -1836,7 +1853,7 @@ function generateAlgorithmicPattern(strategy) {
                 const microTiming = Math.random() * 0.03 + 0.02; // Late feel
                 const currentIdx = rootIdx + (Math.floor(Math.random() * 12) - 6);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord: true, sliceId, microTiming, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord: true, microTiming }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1847,7 +1864,7 @@ function generateAlgorithmicPattern(strategy) {
         for (let j = 0; j < len; j++) {
             const currentIdx = rootIdx + alberti[j % 4] + (Math.floor(j / 16) * 2);
             const sliceId = findBestSlice(currentIdx);
-            steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+            steps.push(createMelodicStep(j, currentIdx, sliceId));
         }
     } else if (strategy === 'Neuro') {
         const rootIdx = vMinIdx;
@@ -1855,7 +1872,7 @@ function generateAlgorithmicPattern(strategy) {
             const ratchets = [1, 2, 4, 8][Math.floor(Math.pow(Math.random(), 2) * 4)];
             const currentIdx = rootIdx + (i % 12);
             const sliceId = findBestSlice(currentIdx);
-            steps.push({ step: i, active: true, sliceId, ratchets, melodicOffset: getOffset(currentIdx, sliceId) });
+            steps.push(createMelodicStep(i, currentIdx, sliceId, { ratchets }));
             i++;
         }
     } else if (strategy === 'Pendulum') {
@@ -1864,7 +1881,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density) {
                 const currentIdx = rootIdx + Math.round(Math.sin(i * 0.5) * 7);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId));
             } else steps.push({ step: i, active: false });
         }
     } else if (strategy === 'Bossa Nova') {
@@ -1874,7 +1891,7 @@ function generateAlgorithmicPattern(strategy) {
             if (clave[j % 16] && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + [0, 2, 4, 7][Math.floor(Math.random() * 4)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, isChord: Math.random() < 0.4, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { isChord: Math.random() < 0.4 }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Cumbia') {
@@ -1884,7 +1901,7 @@ function generateAlgorithmicPattern(strategy) {
             if (isOffbeat && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 8 < 4 ? 0 : 7);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Dancehall') {
@@ -1894,7 +1911,7 @@ function generateAlgorithmicPattern(strategy) {
             if (tresillo[j % 8] && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + [0, 0, 12][Math.floor(Math.random() * 3)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Flamenco') {
@@ -1903,7 +1920,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density) {
                 const currentIdx = rootIdx + [0, 1, 4, 5, 7][Math.floor(Math.random() * 5)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, ratchets: Math.random() < 0.25 ? 3 : 1, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { ratchets: Math.random() < 0.25 ? 3 : 1 }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Polyrhythmic') {
@@ -1913,7 +1930,7 @@ function generateAlgorithmicPattern(strategy) {
             if (isPulse || Math.random() < density * 0.5) {
                 const currentIdx = rootIdx + (j % 5) + (j % 7);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Rumba') {
@@ -1923,7 +1940,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density) {
                 const currentIdx = rootIdx + (isCall ? 0 : [2, 4, 7][Math.floor(Math.random() * 3)]);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Bhangra') {
@@ -1933,7 +1950,7 @@ function generateAlgorithmicPattern(strategy) {
             if (isBounce && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 8 === 0 ? 0 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Footwork') {
@@ -1942,7 +1959,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.2) {
                 const currentIdx = rootIdx + Math.floor(Math.random() * 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, ratchets: Math.random() < 0.3 ? 4 : 1, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { ratchets: Math.random() < 0.3 ? 4 : 1 }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Drum & Bass') {
@@ -1951,7 +1968,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 4 === 0 ? 0 : Math.floor(Math.random() * 16));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Jungle') {
@@ -1962,7 +1979,7 @@ function generateAlgorithmicPattern(strategy) {
                 const duration = isBass ? 1 : [2, 4][Math.floor(Math.random() * 2)];
                 const currentIdx = rootIdx + (isBass ? 0 : 12 + Math.floor(Math.random() * 7));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1974,7 +1991,7 @@ function generateAlgorithmicPattern(strategy) {
             if (!isBreak && Math.random() < density * 1.3) {
                 const currentIdx = rootIdx + [0, 3, 5, 7][Math.floor(Math.random() * 4)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, swing: 0.15, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { swing: 0.15 }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Future Bass') {
@@ -1984,7 +2001,7 @@ function generateAlgorithmicPattern(strategy) {
                 const duration = 4;
                 const currentIdx = rootIdx + [0, 4, 5, 7][Math.floor(Math.random() * 4)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord: true }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -1996,7 +2013,7 @@ function generateAlgorithmicPattern(strategy) {
             if (isOff || Math.random() < density * 0.5) {
                 const currentIdx = rootIdx + (isOff ? 0 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'IDM') {
@@ -2006,7 +2023,7 @@ function generateAlgorithmicPattern(strategy) {
                 const duration = Math.random() < 0.3 ? [1, 2, 3, 5][Math.floor(Math.random() * 4)] : 1;
                 const currentIdx = rootIdx + (Math.floor(Math.pow(Math.random(), 2) * 16));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, ratchets: Math.random() < 0.1 ? 2 : 1, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, ratchets: Math.random() < 0.1 ? 2 : 1 }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -2017,7 +2034,7 @@ function generateAlgorithmicPattern(strategy) {
             if (j % 4 !== 0 && Math.random() < density * 1.8) {
                 const currentIdx = rootIdx + (j % 16 === 14 ? 12 : 0);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Slap House') {
@@ -2026,7 +2043,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.3) {
                 const currentIdx = rootIdx + [0, 0, 12, 12][Math.floor(Math.random() * 4)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Cinematic') {
@@ -2036,7 +2053,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + cell[j % 4];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Dungeon Synth') {
@@ -2046,7 +2063,7 @@ function generateAlgorithmicPattern(strategy) {
                 const duration = 4;
                 const currentIdx = rootIdx + (i % 8 === 0 ? 0 : 7);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord: true }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -2057,7 +2074,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 0.4) {
                 const currentIdx = rootIdx + (Math.random() < 0.5 ? -12 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Generative Drone') {
@@ -2067,7 +2084,7 @@ function generateAlgorithmicPattern(strategy) {
                 const duration = 8;
                 const currentIdx = rootIdx + [0, 1, 2][Math.floor(Math.random() * 3)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -2078,7 +2095,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.8) {
                 const currentIdx = rootIdx + (j % 2 === 0 ? 0 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Post-Rock') {
@@ -2087,7 +2104,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + [0, 4, 7, 11][Math.floor(Math.random() * 4)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Shoegaze') {
@@ -2096,7 +2113,7 @@ function generateAlgorithmicPattern(strategy) {
             if (j % 4 === 0 && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + [0, 5, 7][Math.floor(Math.random() * 3)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, isChord: true, duration: 4, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { isChord: true, duration: 4 }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Spectral') {
@@ -2106,7 +2123,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density) {
                 const currentIdx = rootIdx + overtones[j % overtones.length];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Hyperpop') {
@@ -2115,7 +2132,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.4) {
                 const currentIdx = rootIdx + (Math.random() < 0.5 ? 0 : Math.floor(Math.random() * 24));
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, ratchets: Math.random() < 0.2 ? 4 : 1, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { ratchets: Math.random() < 0.2 ? 4 : 1 }));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Jersey Club') {
@@ -2125,7 +2142,7 @@ function generateAlgorithmicPattern(strategy) {
             if (jersey[j % 16] && Math.random() < density * 1.8) {
                 const currentIdx = rootIdx + (j % 8 === 0 ? 0 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Phonk') {
@@ -2135,7 +2152,7 @@ function generateAlgorithmicPattern(strategy) {
                 const isCowbell = j % 4 !== 0;
                 const currentIdx = rootIdx + (isCowbell ? 24 + (j % 3) : 0);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'R&B') {
@@ -2145,7 +2162,7 @@ function generateAlgorithmicPattern(strategy) {
                 const duration = [2, 4][Math.floor(Math.random() * 2)];
                 const currentIdx = rootIdx + [0, 2, 4, 9][Math.floor(Math.random() * 4)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: i, active: true, duration, isChord: true, microTiming: 0.03, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(i, currentIdx, sliceId, { duration, isChord: true, microTiming: 0.03 }));
                 for (let j = 1; j < duration; j++) steps.push({ step: i + j, active: false });
                 i += duration;
             } else { steps.push({ step: i, active: false }); i++; }
@@ -2156,7 +2173,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 2 === 0 ? 0 : 12);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'UK Drill') {
@@ -2166,7 +2183,7 @@ function generateAlgorithmicPattern(strategy) {
             if (Math.random() < density * 1.2) {
                 const currentIdx = rootIdx + (isSlide ? 12 : 0);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'UK Funky') {
@@ -2176,7 +2193,7 @@ function generateAlgorithmicPattern(strategy) {
             if (funky[j % 8] && Math.random() < density * 1.5) {
                 const currentIdx = rootIdx + (j % 8 === 0 ? 0 : 7);
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId));
             } else steps.push({ step: j, active: false });
         }
     } else if (strategy === 'Witch House') {
@@ -2185,7 +2202,7 @@ function generateAlgorithmicPattern(strategy) {
             if (j % 2 === 0 && Math.random() < density * 1.4) {
                 const currentIdx = rootIdx + [0, 1, 7][Math.floor(Math.random() * 3)];
                 const sliceId = findBestSlice(currentIdx);
-                steps.push({ step: j, active: true, isChord: true, sliceId, melodicOffset: getOffset(currentIdx, sliceId) });
+                steps.push(createMelodicStep(j, currentIdx, sliceId, { isChord: true }));
             } else steps.push({ step: j, active: false });
         }
     }
@@ -2238,14 +2255,7 @@ function generateAlgorithmicPattern(strategy) {
                 const sliceId = findBestSlice(currentIdx);
                 
                 let actualDuration = Math.min(mStep.duration || 1, len - j);
-                steps[j] = {
-                    step: j,
-                    active: true,
-                    duration: actualDuration,
-                    isChord: isChord,
-                    sliceId: sliceId,
-                    melodicOffset: getOffset(currentIdx, sliceId)
-                };
+                steps[j] = createMelodicStep(j, currentIdx, sliceId, { duration: actualDuration, isChord: isChord });
                 for (let d = 1; d < actualDuration; d++) {
                     if (j + d < len) steps[j + d] = { step: j + d, active: false };
                 }
@@ -2303,14 +2313,7 @@ function generateAlgorithmicPattern(strategy) {
             let baseTarget = mainStep.sliceId !== undefined ? mainStep.sliceId : s;
             let compIdx = Math.max(0, Math.min(validNotes.length - 1, (baseTarget + 4) % validNotes.length));
             let cSliceId = findBestSlice(compIdx);
-            contrastSteps.push({
-                step: s,
-                active: true,
-                duration: 1,
-                isChord: false,
-                sliceId: cSliceId,
-                melodicOffset: getOffset(compIdx, cSliceId)
-            });
+            contrastSteps.push(createMelodicStep(s, compIdx, cSliceId, { duration: 1, isChord: false }));
         } else {
             contrastSteps.push({ step: s, active: false });
         }
@@ -2640,30 +2643,10 @@ function renderSequencerGrid() {
             if (slice) {
                 let noteName = (slice.pitch && slice.pitch.noteName) ? slice.pitch.noteName : '--';
                 
-                // If melodic pattern, calculate the actual transposed note name
-                if (pattern.type === 'melodic' && stepData.melodicOffset !== undefined && slice.pitch.midi > 0) {
-                    const validNotes = ScaleQuantizer.getValidMidiNotes(engine.musicalKey, engine.musicalMode, -1, 9);
-                    
-                    if (engine.tuneEnabled) {
-                        const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
-                        let baseIdx = validNotes.indexOf(rootMidi);
-                        if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
-                        
-                        let targetIdx = Math.max(0, Math.min(validNotes.length - 1, baseIdx + stepData.melodicOffset));
-                        let targetMidi = validNotes[targetIdx];
-                        targetMidi = Math.max(24, Math.min(102, targetMidi));
-                        noteName = PitchDetector.midiToNoteName(targetMidi);
-                    } else {
-                        const closestMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, engine.musicalKey, engine.musicalMode);
-                        let idx = validNotes.indexOf(closestMidi);
-                        if (idx !== -1) {
-                            idx = Math.max(0, Math.min(validNotes.length - 1, idx + stepData.melodicOffset));
-                            const noteDegree = validNotes[idx] % 12;
-                            let targetMidi = noteDegree + (engine.musicalOctave + 4) * 12;
-                            targetMidi = Math.max(24, Math.min(102, targetMidi));
-                            noteName = PitchDetector.midiToNoteName(targetMidi);
-                        }
-                    }
+                // Display the sequenced target note consistently; Tune only affects playback pitch.
+                if (pattern.type === 'melodic') {
+                    const targetMidi = getStepTargetMidi(stepData);
+                    if (targetMidi !== null) noteName = PitchDetector.midiToNoteName(targetMidi);
                 }
                 
                 sliceInfoStr = `S${sliceId + 1} ${noteName}`;
@@ -2804,14 +2787,6 @@ function getStepTargetMidi(stepData) {
     }
 
     if (stepData.melodicOffset !== undefined) {
-        if (engine.tuneEnabled) {
-            const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
-            let baseIdx = validNotes.indexOf(rootMidi);
-            if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
-            const targetIdx = Math.max(0, Math.min(validNotes.length - 1, baseIdx + stepData.melodicOffset));
-            return Math.max(minMidi, Math.min(maxMidi, validNotes[targetIdx]));
-        }
-
         if (engine.slices && engine.slices.length > 0) {
             const sliceIdLookup = stepData.sliceId !== undefined ? stepData.sliceId : stepData.step;
             const slice = engine.slices[sliceIdLookup % engine.slices.length];
@@ -2846,10 +2821,7 @@ function setStepPitchFromMidi(stepData, targetMidi) {
     if (targetIdx === -1) targetIdx = validNotes.reduce((best, note, idx) => Math.abs(note - targetMidi) < Math.abs(validNotes[best] - targetMidi) ? idx : best, 0);
 
     let baseIdx = -1;
-    if (engine.tuneEnabled) {
-        const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
-        baseIdx = validNotes.indexOf(rootMidi);
-    } else if (engine.slices && engine.slices.length > 0) {
+    if (engine.slices && engine.slices.length > 0) {
         const sliceIdLookup = stepData.sliceId !== undefined ? stepData.sliceId : stepData.step;
         const slice = engine.slices[sliceIdLookup % engine.slices.length];
         if (slice && slice.pitch && slice.pitch.midi > 0) {
