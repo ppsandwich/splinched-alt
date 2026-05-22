@@ -214,6 +214,7 @@ const valToneLevel = document.getElementById('val-tone-level');
 const chordsCheck = document.getElementById('seq-tone-chords');
 const moreLongNotesCheck = document.getElementById('seq-more-long-notes');
 const moreRunsCheck = document.getElementById('seq-more-runs');
+const moreSliceDiversityCheck = document.getElementById('seq-more-slice-diversity');
 const contrastCheck = document.getElementById('seq-contrast');
 const tuneCheck = document.getElementById('seq-tune');
 const partToggle = document.getElementById('seq-part-toggle');
@@ -929,6 +930,15 @@ function setupEventListeners() {
         });
     }
 
+    if (moreSliceDiversityCheck) {
+        moreSliceDiversityCheck.addEventListener('change', (e) => {
+            engine.moreSliceDiversity = e.target.checked;
+            saveSettings();
+            const currentStrategy = Object.keys(algoButtons).find(k => algoButtons[k] && algoButtons[k].classList.contains('btn-primary')) || 'Harmonic';
+            generateAlgorithmicPattern(currentStrategy);
+        });
+    }
+
     if (contrastCheck) {
         contrastCheck.addEventListener('change', (e) => {
             engine.contrastEnabled = e.target.checked;
@@ -1368,15 +1378,21 @@ function generateAlgorithmicPattern(strategy) {
 
     let seqSliceCounter = 0;
     const isSeqMode = engine.sliceAssignMode === 'sequential' || sequencerDisplayMode === 'piano-roll';
+    const sliceUseCounts = new Map();
+
+    const recordSliceUse = (sliceId) => {
+        sliceUseCounts.set(sliceId, (sliceUseCounts.get(sliceId) || 0) + 1);
+        return sliceId;
+    };
 
     const findBestSlice = (targetIdx) => {
         if (isSeqMode) {
             if (engine.slices.length > 1) {
                 const assignedId = 1 + (seqSliceCounter % (engine.slices.length - 1));
                 seqSliceCounter++;
-                return assignedId;
+                return recordSliceUse(assignedId);
             } else {
-                return 0;
+                return recordSliceUse(0);
             }
         }
         const optimizedIdx = getOptimizedIdx(targetIdx);
@@ -1387,10 +1403,12 @@ function generateAlgorithmicPattern(strategy) {
             if (idx === 0 && engine.slices.length > 1) return;
             if (slice.pitch && slice.pitch.midi > 0) {
                 const diff = Math.abs(slice.pitch.midi - targetMidi);
-                if (diff < minDiff) { minDiff = diff; bestSliceId = idx; }
+                const diversityPenalty = engine.moreSliceDiversity ? (sliceUseCounts.get(idx) || 0) * 1.5 : 0;
+                const score = diff + diversityPenalty;
+                if (score < minDiff) { minDiff = score; bestSliceId = idx; }
             }
         });
-        return bestSliceId;
+        return recordSliceUse(bestSliceId);
     };
 
     const getOffset = (currentIdx, sliceId) => {
@@ -3458,6 +3476,7 @@ function saveSettings() {
         autoTimbre: autoTimbreEnabled,
         moreLongNotes: moreLongNotesCheck ? moreLongNotesCheck.checked : false,
         moreRuns: moreRunsCheck ? moreRunsCheck.checked : false,
+        moreSliceDiversity: moreSliceDiversityCheck ? moreSliceDiversityCheck.checked : false,
         contrast: contrastCheck ? contrastCheck.checked : false,
         tune: tuneCheck ? tuneCheck.checked : false,
         sliceAssignMode: engine.sliceAssignMode || 'fit',
@@ -3541,6 +3560,9 @@ function loadSettings() {
             if (moreRunsCheck) {
                 moreRunsCheck.checked = !!settings.moreRuns;
             }
+            if (moreSliceDiversityCheck) {
+                moreSliceDiversityCheck.checked = !!settings.moreSliceDiversity;
+            }
             if (contrastCheck) {
                 contrastCheck.checked = !!settings.contrast;
             }
@@ -3551,6 +3573,7 @@ function loadSettings() {
             engine.chordsEnabled = chordsCheck.checked;
             engine.moreLongNotes = moreLongNotesCheck ? moreLongNotesCheck.checked : false;
             engine.moreRuns = moreRunsCheck ? moreRunsCheck.checked : false;
+            engine.moreSliceDiversity = moreSliceDiversityCheck ? moreSliceDiversityCheck.checked : false;
             engine.contrastEnabled = contrastCheck ? contrastCheck.checked : false;
             if (tuneCheck) {
                 tuneCheck.checked = !!settings.tune;
@@ -3682,6 +3705,8 @@ function loadSettings() {
         seqProbability.value = SLIDER_DEFAULTS['seq-probability'];
         seqSwing.value = SLIDER_DEFAULTS['seq-swing'];
         kickLevel.value = SLIDER_DEFAULTS['kick-level'];
+        if (moreSliceDiversityCheck) moreSliceDiversityCheck.checked = false;
+        engine.moreSliceDiversity = false;
         
         // Dispatch events and update UI
         Object.keys(SLIDER_DEFAULTS).forEach(id => {

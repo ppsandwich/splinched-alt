@@ -67,6 +67,7 @@ class AudioEngine {
         this.adsrDeviation = 0.0;
         this.tuneEnabled = false;
         this.moreRuns = false;
+        this.moreSliceDiversity = false;
         this._setupEffects();
     }
 
