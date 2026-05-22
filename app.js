@@ -775,7 +775,14 @@ function setupEventListeners() {
         saveSettings();
     });
     
-    bpmInput.addEventListener('change', saveSettings);
+    const updateSequencerBpm = () => {
+        const bpm = Math.max(40, Math.min(300, parseInt(bpmInput.value) || 120));
+        bpmInput.value = bpm;
+        engine.seqBpm = bpm;
+        saveSettings();
+    };
+    bpmInput.addEventListener('input', updateSequencerBpm);
+    bpmInput.addEventListener('change', updateSequencerBpm);
 
     seqDensity.addEventListener('input', (e) => {
         updateSliderUI(e.target);
