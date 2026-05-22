@@ -549,7 +549,12 @@ async function init() {
             const stepEl = document.getElementById(`seq-step-${stepNumber}`);
             if (stepEl) stepEl.classList.add('playing');
             const rollStepEls = document.querySelectorAll(`[data-roll-step="${stepNumber}"]`);
-            rollStepEls.forEach(el => el.classList.add('playing'));
+            rollStepEls.forEach(el => {
+                el.classList.add('playing');
+                if (el.classList.contains('piano-roll-note')) {
+                    setTimeout(() => el.classList.remove('playing'), 300);
+                }
+            });
             const rollPlayhead = document.querySelector('.piano-roll-playhead');
             if (rollPlayhead && engine.seqPattern) {
                 rollPlayhead.style.gridColumn = `${(stepNumber % engine.seqPattern.length) + 1}`;
