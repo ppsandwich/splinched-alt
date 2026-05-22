@@ -231,7 +231,11 @@ const drumPaginationWrapper = document.getElementById('drum-pagination-wrapper')
 const btnDrumPrev = document.getElementById('btn-drum-prev');
 const btnDrumNext = document.getElementById('btn-drum-next');
 const labelDrumPage = document.getElementById('label-drum-page');
+const seqDisplayToggle = document.getElementById('seq-display-toggle');
+const labelDisplaySeq = document.getElementById('label-display-seq');
+const labelDisplayRoll = document.getElementById('label-display-roll');
 let currentDrumPage = 0;
+let sequencerDisplayMode = 'sequencer';
 
 // Keyboard shortcut map
 const KEYS = [
@@ -544,6 +548,8 @@ async function init() {
         } else {
             const stepEl = document.getElementById(`seq-step-${stepNumber}`);
             if (stepEl) stepEl.classList.add('playing');
+            const rollStepEls = document.querySelectorAll(`[data-roll-step="${stepNumber}"]`);
+            rollStepEls.forEach(el => el.classList.add('playing'));
         }
         updatePlayIcons();
     };
@@ -994,6 +1000,33 @@ function setupEventListeners() {
             labelModeDrum.addEventListener('click', () => {
                 seqModeToggle.checked = true;
                 updateSeqModeUI();
+            });
+        }
+    }
+
+    if (seqDisplayToggle) {
+        const updateDisplayModeUI = () => {
+            sequencerDisplayMode = seqDisplayToggle.checked ? 'piano-roll' : 'sequencer';
+            if (labelDisplaySeq && labelDisplayRoll) {
+                labelDisplaySeq.className = sequencerDisplayMode === 'sequencer' ? 'toggle-label active-primary' : 'toggle-label';
+                labelDisplayRoll.className = sequencerDisplayMode === 'piano-roll' ? 'toggle-label active-secondary' : 'toggle-label';
+                labelDisplaySeq.style.color = sequencerDisplayMode === 'sequencer' ? '' : 'var(--text-muted)';
+                labelDisplayRoll.style.color = sequencerDisplayMode === 'piano-roll' ? '' : 'var(--text-muted)';
+            }
+            renderSequencerGrid();
+            saveSettings();
+        };
+        seqDisplayToggle.addEventListener('change', updateDisplayModeUI);
+        if (labelDisplaySeq) {
+            labelDisplaySeq.addEventListener('click', () => {
+                seqDisplayToggle.checked = false;
+                updateDisplayModeUI();
+            });
+        }
+        if (labelDisplayRoll) {
+            labelDisplayRoll.addEventListener('click', () => {
+                seqDisplayToggle.checked = true;
+                updateDisplayModeUI();
             });
         }
     }
@@ -2331,6 +2364,7 @@ function renderSequencerGrid() {
     const patId = patternSelect.value;
     const pattern = SequencerPatterns.find(p => p.id == patId);
     if (!pattern) return;
+    seqGrid.className = 'seq-grid';
 
     if (pattern.type === 'drum') {
         const totalPages = Math.ceil(pattern.length / 16);
@@ -2676,6 +2710,163 @@ function renderSequencerGrid() {
     if (typeof drawWaveform === 'function') {
         drawWaveform();
     }
+    renderPads();
+}
+
+function getStepTargetMidi(stepData) {
+    const validNotes = ScaleQuantizer.getValidMidiNotes(engine.musicalKey, engine.musicalMode, -1, 9);
+    const minMidi = 24;
+    const maxMidi = 102;
+    if (!stepData) return null;
+
+    if (stepData.melodicOffset !== undefined) {
+        if (engine.tuneEnabled) {
+            const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
+            let baseIdx = validNotes.indexOf(rootMidi);
+            if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
+            const targetIdx = Math.max(0, Math.min(validNotes.length - 1, baseIdx + stepData.melodicOffset));
+            return Math.max(minMidi, Math.min(maxMidi, validNotes[targetIdx]));
+        }
+
+        if (engine.slices && engine.slices.length > 0) {
+            const sliceIdLookup = stepData.sliceId !== undefined ? stepData.sliceId : stepData.step;
+            const slice = engine.slices[sliceIdLookup % engine.slices.length];
+            if (slice && slice.pitch && slice.pitch.midi > 0) {
+                const closestMidi = ScaleQuantizer.quantizeMidi(slice.pitch.midi, engine.musicalKey, engine.musicalMode);
+                let idx = validNotes.indexOf(closestMidi);
+                if (idx !== -1) {
+                    idx = Math.max(0, Math.min(validNotes.length - 1, idx + stepData.melodicOffset));
+                    const noteDegree = validNotes[idx] % 12;
+                    return Math.max(minMidi, Math.min(maxMidi, noteDegree + (engine.musicalOctave + 4) * 12));
+                }
+            }
+        }
+    }
+
+    if (engine.slices && engine.slices.length > 0) {
+        const sliceIdLookup = stepData.sliceId !== undefined ? stepData.sliceId : stepData.step;
+        const slice = engine.slices[sliceIdLookup % engine.slices.length];
+        if (slice && slice.pitch && slice.pitch.midi > 0) {
+            return Math.max(minMidi, Math.min(maxMidi, ScaleQuantizer.quantizeMidi(slice.pitch.midi, engine.musicalKey, engine.musicalMode)));
+        }
+    }
+
+    return Math.max(minMidi, Math.min(maxMidi, ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12));
+}
+
+function setStepPitchFromMidi(stepData, targetMidi) {
+    if (!stepData) return;
+    const validNotes = ScaleQuantizer.getValidMidiNotes(engine.musicalKey, engine.musicalMode, -1, 9);
+    let targetIdx = validNotes.indexOf(ScaleQuantizer.quantizeMidi(targetMidi, engine.musicalKey, engine.musicalMode));
+    if (targetIdx === -1) targetIdx = validNotes.reduce((best, note, idx) => Math.abs(note - targetMidi) < Math.abs(validNotes[best] - targetMidi) ? idx : best, 0);
+
+    let baseIdx = -1;
+    if (engine.tuneEnabled) {
+        const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
+        baseIdx = validNotes.indexOf(rootMidi);
+    } else if (engine.slices && engine.slices.length > 0) {
+        const sliceIdLookup = stepData.sliceId !== undefined ? stepData.sliceId : stepData.step;
+        const slice = engine.slices[sliceIdLookup % engine.slices.length];
+        if (slice && slice.pitch && slice.pitch.midi > 0) {
+            baseIdx = validNotes.indexOf(ScaleQuantizer.quantizeMidi(slice.pitch.midi, engine.musicalKey, engine.musicalMode));
+        }
+    }
+    if (baseIdx === -1) baseIdx = Math.floor(validNotes.length / 2);
+    stepData.melodicOffset = targetIdx - baseIdx;
+}
+
+function renderPianoRoll(pattern) {
+    seqGrid.innerHTML = '';
+    seqGrid.style.gridTemplateColumns = '';
+    seqGrid.className = 'seq-grid piano-roll-host';
+
+    const roll = document.createElement('div');
+    roll.className = 'piano-roll';
+    const keyboard = document.createElement('div');
+    keyboard.className = 'piano-roll-keyboard';
+    const lanes = document.createElement('div');
+    lanes.className = 'piano-roll-lanes';
+
+    const minMidi = 24;
+    const maxMidi = 102;
+    const pitches = [];
+    for (let midi = maxMidi; midi >= minMidi; midi--) pitches.push(midi);
+    lanes.style.gridTemplateColumns = `repeat(${pattern.length}, minmax(22px, 1fr))`;
+
+    const stepsPerBeat = engine.stepsPerBeat || 4;
+    let stepsPerBar = stepsPerBeat * 4;
+    if (engine.currentMeter === '3/4') stepsPerBar = stepsPerBeat * 3;
+    if (engine.currentMeter === '5/4') stepsPerBar = stepsPerBeat * 5;
+    if (engine.currentMeter === '6/8') stepsPerBar = 6;
+    if (engine.currentMeter === '7/4') stepsPerBar = stepsPerBeat * 7;
+
+    pitches.forEach(midi => {
+        const key = document.createElement('div');
+        key.className = `piano-roll-key ${[1, 3, 6, 8, 10].includes(midi % 12) ? 'black-key' : 'white-key'}`;
+        key.textContent = PitchDetector.midiToNoteName(midi);
+        keyboard.appendChild(key);
+
+        for (let s = 0; s < pattern.length; s++) {
+            const cell = document.createElement('div');
+            cell.className = 'piano-roll-cell';
+            cell.dataset.rollStep = s;
+            cell.dataset.midi = midi;
+            if (s % stepsPerBar === 0) cell.classList.add('bar-start');
+            else if (s % stepsPerBeat === 0) cell.classList.add('beat-start');
+            if (midi % 12 === 0) cell.classList.add('octave-row');
+            cell.addEventListener('click', () => {
+                const stepData = pattern.steps[s];
+                if (!stepData) return;
+                const existingMidi = stepData.active ? getStepTargetMidi(stepData) : null;
+                stepData.active = !(existingMidi === midi);
+                stepData.step = s;
+                if (stepData.active) {
+                    stepData.duration = stepData.duration || 1;
+                    if (stepData.sliceId === undefined) stepData.sliceId = s;
+                    setStepPitchFromMidi(stepData, midi);
+                    if (engine.slices && engine.slices.length > 0) engine.playPad((stepData.sliceId || 0) % engine.slices.length);
+                }
+                engine._cachedMaskedPattern = null;
+                if (pattern.isCustom) saveCustomPatterns();
+                renderSequencerGrid();
+            });
+            lanes.appendChild(cell);
+        }
+    });
+
+    const maskedPattern = engine.getMaskedPattern();
+    pattern.steps.forEach((baseStepData, i) => {
+        const stepData = maskedPattern && maskedPattern.length > i ? maskedPattern[i] : baseStepData;
+        if (!stepData || !stepData.active) return;
+        const midi = getStepTargetMidi(stepData);
+        if (midi === null || midi < minMidi || midi > maxMidi) return;
+        const note = document.createElement('div');
+        const duration = Math.max(1, Math.min(stepData.duration || 1, pattern.length - i));
+        note.className = `piano-roll-note${stepData.isChord ? ' chord' : ''}`;
+        note.dataset.rollStep = i;
+        note.style.gridColumn = `${i + 1} / span ${duration}`;
+        note.style.gridRow = `${maxMidi - midi + 1}`;
+        note.textContent = PitchDetector.midiToNoteName(midi);
+        note.title = `Step ${i + 1}, ${PitchDetector.midiToNoteName(midi)}, ${duration} step${duration === 1 ? '' : 's'}`;
+        if (engine.seqIsPlaying && engine.seqCurrentStep >= i && engine.seqCurrentStep < i + duration) note.classList.add('playing');
+        note.addEventListener('click', (e) => {
+            e.stopPropagation();
+            baseStepData.active = !baseStepData.active;
+            engine._cachedMaskedPattern = null;
+            if (pattern.isCustom) saveCustomPatterns();
+            renderSequencerGrid();
+        });
+        lanes.appendChild(note);
+    });
+
+    roll.appendChild(keyboard);
+    roll.appendChild(lanes);
+    seqGrid.appendChild(roll);
+    requestAnimationFrame(() => {
+        const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
+        const rowHeight = 24;
+        roll.scrollTop = Math.max(0, (maxMidi - Math.min(maxMidi, Math.max(minMidi, rootMidi + 12))) * rowHeight);
+    });
     renderPads();
 }
 
@@ -3138,7 +3329,8 @@ function saveSettings() {
         contrast: contrastCheck ? contrastCheck.checked : false,
         tune: tuneCheck ? tuneCheck.checked : false,
         sliceAssignMode: engine.sliceAssignMode || 'fit',
-        sequencerMode: engine.sequencerMode || 'melody'
+        sequencerMode: engine.sequencerMode || 'melody',
+        sequencerDisplayMode: sequencerDisplayMode || 'sequencer'
     };
     localStorage.setItem('splinchedSettings', JSON.stringify(settings));
 }
@@ -3248,6 +3440,16 @@ function loadSettings() {
                     labelModeDrum.className = isDrum ? 'toggle-label active-secondary' : 'toggle-label';
                     labelModeMel.style.color = isDrum ? 'var(--text-muted)' : '';
                     labelModeDrum.style.color = isDrum ? '' : 'var(--text-muted)';
+                }
+            }
+            sequencerDisplayMode = settings.sequencerDisplayMode || 'sequencer';
+            if (seqDisplayToggle) {
+                seqDisplayToggle.checked = sequencerDisplayMode === 'piano-roll';
+                if (labelDisplaySeq && labelDisplayRoll) {
+                    labelDisplaySeq.className = sequencerDisplayMode === 'sequencer' ? 'toggle-label active-primary' : 'toggle-label';
+                    labelDisplayRoll.className = sequencerDisplayMode === 'piano-roll' ? 'toggle-label active-secondary' : 'toggle-label';
+                    labelDisplaySeq.style.color = sequencerDisplayMode === 'sequencer' ? '' : 'var(--text-muted)';
+                    labelDisplayRoll.style.color = sequencerDisplayMode === 'piano-roll' ? '' : 'var(--text-muted)';
                 }
             }
             if (partToggle) {
