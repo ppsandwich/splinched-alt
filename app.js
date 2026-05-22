@@ -912,23 +912,7 @@ function setupEventListeners() {
     });
 
     function updateStepsOptions(meter) {
-        let options = [];
-        if (meter === '4/4') options = [8, 16, 32, 64, 128];
-        else if (meter === '3/4') options = [6, 12, 24, 48, 96];
-        else if (meter === '5/4') options = [10, 20, 40, 80];
-        else if (meter === '6/8') options = [6, 12, 24, 48, 96];
-        else if (meter === '7/4') options = [14, 28, 56];
-        else options = [8, 16, 32, 64];
-
-        const currentVal = algoLenSelect.value;
-        algoLenSelect.textContent = '';
-        options.forEach(opt => {
-            const option = document.createElement('option');
-            option.value = opt;
-            option.textContent = opt;
-            if (opt == currentVal) option.selected = true;
-            algoLenSelect.appendChild(option);
-        });
+        updateStepsOptionsForMeter(meter, algoLenSelect.value);
     }
     sampleLevelSlider.addEventListener('input', (e) => {
         updateSliderUI(e.target);
@@ -3886,31 +3870,7 @@ function loadSettings() {
             engine.seqPattern = SequencerPatterns.find(p => p.id == patternSelect.value);
         } catch(e) {}
     } else {
-        // Apply fresh defaults
-        adsrA.value = SLIDER_DEFAULTS['adsr-a'];
-        adsrD.value = SLIDER_DEFAULTS['adsr-d'];
-        adsrS.value = SLIDER_DEFAULTS['adsr-s'];
-        adsrR.value = SLIDER_DEFAULTS['adsr-r'];
-        seqDensity.value = SLIDER_DEFAULTS['seq-density'];
-        seqSyncopation.value = SLIDER_DEFAULTS['seq-syncopation'];
-        seqNoteRepeat.value = SLIDER_DEFAULTS['seq-note-repeat'];
-        seqMicroTiming.value = SLIDER_DEFAULTS['seq-micro-timing'];
-        seqProbability.value = SLIDER_DEFAULTS['seq-probability'];
-        seqSwing.value = SLIDER_DEFAULTS['seq-swing'];
-        kickLevel.value = SLIDER_DEFAULTS['kick-level'];
-        if (moreSliceDiversityCheck) moreSliceDiversityCheck.checked = false;
-        engine.moreSliceDiversity = false;
-        
-        // Dispatch events and update UI
-        Object.keys(SLIDER_DEFAULTS).forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.dispatchEvent(new Event('input'));
-                updateSliderUI(el);
-            }
-        });
-        drawAdsrCurve();
-        engine.seqPattern = SequencerPatterns.find(p => p.id == patternSelect.value);
+        applyDefaultSettings();
     }
 }
 
