@@ -2927,6 +2927,7 @@ function renderPianoRoll(pattern) {
     playhead.className = 'piano-roll-playhead';
     lanes.appendChild(playhead);
 
+    const activePitchRows = [];
     pattern.steps.forEach((baseStepData, i) => {
         const stepData = maskedPattern && maskedPattern.length > i ? maskedPattern[i] : baseStepData;
         if (!stepData || !stepData.active) return;
@@ -2934,6 +2935,7 @@ function renderPianoRoll(pattern) {
         if (midi === null || midi < minMidi || midi > maxMidi) return;
         const pitchRow = pitches.indexOf(midi);
         if (pitchRow === -1) return;
+        if (!baseStepData.disabled) activePitchRows.push(pitchRow);
         const note = document.createElement('div');
         const duration = Math.max(1, Math.min(stepData.duration || 1, pattern.length - i));
         note.className = `piano-roll-note${stepData.isChord ? ' chord' : ''}${baseStepData.disabled ? ' disabled' : ''}`;
@@ -2957,10 +2959,32 @@ function renderPianoRoll(pattern) {
     roll.appendChild(lanes);
     seqGrid.appendChild(roll);
     requestAnimationFrame(() => {
-        const rootMidi = ScaleQuantizer.NOTES.indexOf(engine.musicalKey) + (engine.musicalOctave + 4) * 12;
         const rowHeight = 12;
-        const rootRow = pitches.findIndex(midi => midi <= rootMidi + 12);
-        roll.scrollTop = Math.max(0, Math.max(0, rootRow) * rowHeight);
+        const visibleRows = Math.max(1, Math.floor(roll.clientHeight / rowHeight));
+        let targetRow = 0;
+
+        if (activePitchRows.length > 0) {
+            const sortedRows = activePitchRows.slice().sort((a, b) => a - b);
+            let bestStart = sortedRows[0];
+            let bestCount = -1;
+
+            sortedRows.forEach(startRow => {
+                const endRow = startRow + visibleRows - 1;
+                const count = sortedRows.filter(row => row >= startRow && row <= endRow).length;
+                if (count > bestCount) {
+                    bestCount = count;
+                    bestStart = startRow;
+                }
+            });
+
+            const visibleActiveRows = sortedRows.filter(row => row >= bestStart && row <= bestStart + visibleRows - 1);
+            const minActiveRow = visibleActiveRows[0] ?? bestStart;
+            const maxActiveRow = visibleActiveRows[visibleActiveRows.length - 1] ?? bestStart;
+            const centerRow = Math.floor((minActiveRow + maxActiveRow) / 2);
+            targetRow = Math.max(0, Math.min(pitches.length - visibleRows, centerRow - Math.floor(visibleRows / 2)));
+        }
+
+        roll.scrollTop = targetRow * rowHeight;
         if (engine.seqIsPlaying) centerPianoRollPlayhead(engine.seqCurrentStep % pattern.length);
     });
     renderPads();
