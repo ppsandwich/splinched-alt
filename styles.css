@@ -600,12 +600,16 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 
 .piano-roll-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
     z-index: 4;
     pointer-events: none;
     width: 2px;
-    justify-self: start;
     background: linear-gradient(180deg, rgba(16, 185, 129, 0), var(--accent-primary), rgba(16, 185, 129, 0));
     box-shadow: 0 0 10px rgba(16, 185, 129, 0.9);
+    will-change: transform;
 }
 
 .piano-roll-note.chord {

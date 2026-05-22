@@ -558,7 +558,6 @@ async function init() {
             });
             const rollPlayhead = document.querySelector('.piano-roll-playhead');
             if (rollPlayhead && engine.seqPattern) {
-                rollPlayhead.style.gridColumn = `${(stepNumber % engine.seqPattern.length) + 1}`;
                 centerPianoRollPlayhead(stepNumber % engine.seqPattern.length);
             }
         }
@@ -2840,10 +2839,19 @@ function setStepPitchFromMidi(stepData, targetMidi) {
 function centerPianoRollPlayhead(stepNumber) {
     const roll = document.querySelector('.piano-roll');
     const lanes = document.querySelector('.piano-roll-lanes');
+    const playhead = document.querySelector('.piano-roll-playhead');
     if (!roll || !lanes || !engine.seqPattern) return;
     const stepWidth = lanes.scrollWidth / engine.seqPattern.length;
     const playheadCenter = (stepNumber + 0.5) * stepWidth;
-    roll.scrollLeft = Math.max(0, playheadCenter - (roll.clientWidth / 2));
+    if (playhead) playhead.style.transform = `translateX(${playheadCenter}px)`;
+
+    const viewportLeft = roll.scrollLeft;
+    const viewportRight = viewportLeft + roll.clientWidth;
+    const leftBand = viewportLeft + (roll.clientWidth * 0.4);
+    const rightBand = viewportLeft + (roll.clientWidth * 0.6);
+    if (playheadCenter < leftBand || playheadCenter > rightBand || playheadCenter < viewportLeft || playheadCenter > viewportRight) {
+        roll.scrollLeft = Math.max(0, playheadCenter - (roll.clientWidth / 2));
+    }
 }
 
 function renderPianoRoll(pattern) {
@@ -2910,8 +2918,6 @@ function renderPianoRoll(pattern) {
     const maskedPattern = engine.getMaskedPattern();
     const playhead = document.createElement('div');
     playhead.className = 'piano-roll-playhead';
-    playhead.style.gridColumn = `${(engine.seqCurrentStep % pattern.length) + 1}`;
-    playhead.style.gridRow = `1 / span ${pitches.length}`;
     lanes.appendChild(playhead);
 
     pattern.steps.forEach((baseStepData, i) => {
