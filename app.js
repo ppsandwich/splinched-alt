@@ -237,7 +237,7 @@ const seqDisplayToggle = document.getElementById('seq-display-toggle');
 const labelDisplaySeq = document.getElementById('label-display-seq');
 const labelDisplayRoll = document.getElementById('label-display-roll');
 let currentDrumPage = 0;
-let sequencerDisplayMode = 'sequencer';
+let sequencerDisplayMode = 'piano-roll';
 
 // Keyboard shortcut map
 const KEYS = [
@@ -1042,12 +1042,12 @@ function setupEventListeners() {
 
     if (seqDisplayToggle) {
         const updateDisplayModeUI = () => {
-            sequencerDisplayMode = seqDisplayToggle.checked ? 'piano-roll' : 'sequencer';
+            sequencerDisplayMode = seqDisplayToggle.checked ? 'sequencer' : 'piano-roll';
             if (labelDisplaySeq && labelDisplayRoll) {
-                labelDisplaySeq.className = sequencerDisplayMode === 'sequencer' ? 'toggle-label active-primary' : 'toggle-label';
-                labelDisplayRoll.className = sequencerDisplayMode === 'piano-roll' ? 'toggle-label active-secondary' : 'toggle-label';
-                labelDisplaySeq.style.color = sequencerDisplayMode === 'sequencer' ? '' : 'var(--text-muted)';
+                labelDisplayRoll.className = sequencerDisplayMode === 'piano-roll' ? 'toggle-label active-primary' : 'toggle-label';
+                labelDisplaySeq.className = sequencerDisplayMode === 'sequencer' ? 'toggle-label active-secondary' : 'toggle-label';
                 labelDisplayRoll.style.color = sequencerDisplayMode === 'piano-roll' ? '' : 'var(--text-muted)';
+                labelDisplaySeq.style.color = sequencerDisplayMode === 'sequencer' ? '' : 'var(--text-muted)';
             }
             renderSequencerGrid();
             saveSettings();
@@ -1055,13 +1055,13 @@ function setupEventListeners() {
         seqDisplayToggle.addEventListener('change', updateDisplayModeUI);
         if (labelDisplaySeq) {
             labelDisplaySeq.addEventListener('click', () => {
-                seqDisplayToggle.checked = false;
+                seqDisplayToggle.checked = true;
                 updateDisplayModeUI();
             });
         }
         if (labelDisplayRoll) {
             labelDisplayRoll.addEventListener('click', () => {
-                seqDisplayToggle.checked = true;
+                seqDisplayToggle.checked = false;
                 updateDisplayModeUI();
             });
         }
@@ -3481,7 +3481,7 @@ function saveSettings() {
         tune: tuneCheck ? tuneCheck.checked : false,
         sliceAssignMode: engine.sliceAssignMode || 'fit',
         sequencerMode: engine.sequencerMode || 'melody',
-        sequencerDisplayMode: sequencerDisplayMode || 'sequencer'
+        sequencerDisplayMode: sequencerDisplayMode || 'piano-roll'
     };
     localStorage.setItem('splinchedSettings', JSON.stringify(settings));
 }
@@ -3601,14 +3601,14 @@ function loadSettings() {
                     labelModeDrum.style.color = isDrum ? '' : 'var(--text-muted)';
                 }
             }
-            sequencerDisplayMode = settings.sequencerDisplayMode || 'sequencer';
+            sequencerDisplayMode = settings.sequencerDisplayMode || 'piano-roll';
             if (seqDisplayToggle) {
-                seqDisplayToggle.checked = sequencerDisplayMode === 'piano-roll';
+                seqDisplayToggle.checked = sequencerDisplayMode === 'sequencer';
                 if (labelDisplaySeq && labelDisplayRoll) {
-                    labelDisplaySeq.className = sequencerDisplayMode === 'sequencer' ? 'toggle-label active-primary' : 'toggle-label';
-                    labelDisplayRoll.className = sequencerDisplayMode === 'piano-roll' ? 'toggle-label active-secondary' : 'toggle-label';
-                    labelDisplaySeq.style.color = sequencerDisplayMode === 'sequencer' ? '' : 'var(--text-muted)';
+                    labelDisplayRoll.className = sequencerDisplayMode === 'piano-roll' ? 'toggle-label active-primary' : 'toggle-label';
+                    labelDisplaySeq.className = sequencerDisplayMode === 'sequencer' ? 'toggle-label active-secondary' : 'toggle-label';
                     labelDisplayRoll.style.color = sequencerDisplayMode === 'piano-roll' ? '' : 'var(--text-muted)';
+                    labelDisplaySeq.style.color = sequencerDisplayMode === 'sequencer' ? '' : 'var(--text-muted)';
                 }
             }
             if (partToggle) {
