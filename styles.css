@@ -609,6 +609,12 @@ input[type=range]::-webkit-slider-runnable-track {
     user-select: none;
 }
 
+.piano-roll-note.disabled {
+    opacity: 0.28;
+    filter: grayscale(0.75);
+    box-shadow: none;
+}
+
 .piano-roll-playhead {
     position: absolute;
     top: 0;

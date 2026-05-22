@@ -1293,6 +1293,7 @@ class AudioEngine {
 
         const triggerStep = (stepData) => {
             if (!stepData || !stepData.active) return;
+            if (stepData.disabled) return;
             if (this.seqProbability < 1.0 && Math.random() > this.seqProbability) return;
 
             let stepTime = time;
@@ -1501,6 +1502,7 @@ class AudioEngine {
 
                 const renderStep = (stepData) => {
                     if (!stepData || !stepData.active) return;
+                    if (stepData.disabled) return;
 
                     let time = baseTime;
                     if (stepData.microTiming) {

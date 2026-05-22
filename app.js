@@ -2936,7 +2936,7 @@ function renderPianoRoll(pattern) {
         if (pitchRow === -1) return;
         const note = document.createElement('div');
         const duration = Math.max(1, Math.min(stepData.duration || 1, pattern.length - i));
-        note.className = `piano-roll-note${stepData.isChord ? ' chord' : ''}`;
+        note.className = `piano-roll-note${stepData.isChord ? ' chord' : ''}${baseStepData.disabled ? ' disabled' : ''}`;
         note.dataset.rollStep = i;
         note.style.gridColumn = `${i + 1} / span ${duration}`;
         note.style.gridRow = `${pitchRow + 1}`;
@@ -2945,7 +2945,7 @@ function renderPianoRoll(pattern) {
         if (engine.seqIsPlaying && engine.seqCurrentStep >= i && engine.seqCurrentStep < i + duration) note.classList.add('playing');
         note.addEventListener('click', (e) => {
             e.stopPropagation();
-            baseStepData.active = !baseStepData.active;
+            baseStepData.disabled = !baseStepData.disabled;
             engine._cachedMaskedPattern = null;
             if (pattern.isCustom) saveCustomPatterns();
             renderSequencerGrid();
