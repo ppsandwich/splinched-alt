@@ -9,18 +9,28 @@
     <link rel="icon" type="image/svg+xml"
         href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><path fill='none' stroke='%236366f1' stroke-width='40' d='M0 256h96V96h64v320h64V256h128v128h64V256h96'/></svg>">
     <meta name="description" content="Professional web-based music sample chopper and sequencer.">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=4">
 </head>
 
 <body>
+    <svg class="noise-overlay" xmlns="http://www.w3.org/2000/svg">
+        <filter id="noiseFilter">
+            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"/>
+            <feColorMatrix type="saturate" values="0" />
+        </filter>
+        <rect width="100%" height="100%" filter="url(#noiseFilter)"/>
+    </svg>
     <div class="app-container">
         <!-- Merged Header & Waveform -->
         <div class="panel glass merged-top-panel">
             <header class="app-header">
                 <div class="logo">
-                    <i class="fas fa-wave-square"></i>
+                    <svg class="organic-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="28" height="28" fill="currentColor">
+                        <path d="M 50 10 C 75 5, 95 25, 90 50 C 85 75, 70 95, 45 90 C 20 85, 5 70, 10 45 C 15 20, 25 15, 50 10 Z"/>
+                        <path d="M 30 50 C 40 35, 60 65, 70 50" stroke="var(--bg-main)" stroke-width="8" fill="none" stroke-linecap="round"/>
+                    </svg>
                     <h1>Splinched</h1>
                 </div>
                 <div class="header-controls">
@@ -211,31 +221,31 @@
                         <div class="param-row mt-1rem">
                             <div class="param-group">
                                 <label for="seq-density">Density <span id="val-density" class="hint">50%</span></label>
-                                <input type="range" id="seq-density" min="0" max="100" value="50">
+                                <input type="range" autocomplete="off" id="seq-density" min="0" max="100" value="50">
                             </div>
                             <div class="param-group">
                                 <label for="seq-syncopation">Syncopation <span id="val-syncopation"
                                         class="hint">0%</span></label>
-                                <input type="range" id="seq-syncopation" min="0" max="100" value="0">
+                                <input type="range" autocomplete="off" id="seq-syncopation" min="0" max="100" value="0">
                             </div>
                             <div class="param-group">
                                 <label for="seq-note-repeat">Note Repeat <span id="val-note-repeat"
                                         class="hint">15%</span></label>
-                                <input type="range" id="seq-note-repeat" min="0" max="100" value="39">
+                                <input type="range" autocomplete="off" id="seq-note-repeat" min="0" max="100" value="39">
                             </div>
                             <div class="param-group">
                                 <label for="seq-micro-timing">Micro-Timing <span id="val-micro-timing"
                                         class="hint">0%</span></label>
-                                <input type="range" id="seq-micro-timing" min="0" max="100" value="0">
+                                <input type="range" autocomplete="off" id="seq-micro-timing" min="0" max="100" value="0">
                             </div>
                             <div class="param-group">
                                 <label for="seq-probability">Probability <span id="val-probability"
                                         class="hint">100%</span></label>
-                                <input type="range" id="seq-probability" min="0" max="100" value="100">
+                                <input type="range" autocomplete="off" id="seq-probability" min="0" max="100" value="100">
                             </div>
                             <div class="param-group">
                                 <label for="seq-swing">Swing <span id="val-swing" class="hint">0%</span></label>
-                                <input type="range" id="seq-swing" min="0" max="100" value="0">
+                                <input type="range" autocomplete="off" id="seq-swing" min="0" max="100" value="0">
                             </div>
                             <div class="param-group" style="width: auto; flex-direction: row !important; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.05); padding: 0.4rem 0.8rem; border-radius: 8px;">
                                 <label style="margin: 0;">Chords</label>
@@ -387,28 +397,28 @@
                         <div class="param-row">
                             <div class="param-group flex-1">
                                 <label for="adsr-a">A <span id="val-a" class="hint">20ms</span></label>
-                                <input type="range" id="adsr-a" min="0" max="100" value="14">
+                                <input type="range" autocomplete="off" id="adsr-a" min="0" max="100" value="14">
                             </div>
                             <div class="param-group flex-1">
                                 <label for="adsr-d">D <span id="val-d" class="hint">150ms</span></label>
-                                <input type="range" id="adsr-d" min="0" max="100" value="39">
+                                <input type="range" autocomplete="off" id="adsr-d" min="0" max="100" value="39">
                             </div>
                         </div>
                         <div class="param-row">
                             <div class="param-group flex-1">
                                 <label for="adsr-s">S <span id="val-s" class="hint">0ms</span></label>
-                                <input type="range" id="adsr-s" min="0" max="100" value="0">
+                                <input type="range" autocomplete="off" id="adsr-s" min="0" max="100" value="0">
                             </div>
                             <div class="param-group flex-1">
                                 <label for="adsr-r">R <span id="val-r" class="hint">80ms</span></label>
-                                <input type="range" id="adsr-r" min="0" max="100" value="28">
+                                <input type="range" autocomplete="off" id="adsr-r" min="0" max="100" value="28">
                             </div>
                         </div>
                         <div class="param-row">
                             <div class="param-group flex-1">
                                 <label for="adsr-deviation">Deviation <span id="val-adsr-deviation"
                                         class="hint">0%</span></label>
-                                <input type="range" id="adsr-deviation" min="0" max="100" value="50">
+                                <input type="range" autocomplete="off" id="adsr-deviation" min="0" max="100" value="50">
                             </div>
                         </div>
 
@@ -431,19 +441,19 @@
                                             title="Enable Kick">
                                     </div>
                                 </div>
-                                <input type="range" id="kick-level" min="0" max="100" value="39">
+                                <input type="range" autocomplete="off" id="kick-level" min="0" max="100" value="39">
                             </div>
                             <div class="param-group flex-1">
                                 <label for="seq-sample-level">Sample <span id="val-sample-level"
                                         class="hint">100%</span></label>
-                                <input type="range" id="seq-sample-level" min="0" max="100" value="100">
+                                <input type="range" autocomplete="off" id="seq-sample-level" min="0" max="100" value="100">
                             </div>
                         </div>
                         <div class="param-row">
                             <div class="param-group flex-1">
                                 <label for="seq-tone-level">Tone <span id="val-tone-level"
                                         class="hint">4%</span></label>
-                                <input type="range" id="seq-tone-level" min="0" max="100" value="20">
+                                <input type="range" autocomplete="off" id="seq-tone-level" min="0" max="100" value="20">
                             </div>
                             <div class="param-group flex-1">
                                 <div style="display: flex; align-items: center; justify-content: space-between;">
@@ -530,17 +540,17 @@
                     </button>
                     <div class="fx-item">
                         <label>Reverb</label>
-                        <input type="range" id="fx-reverb" min="0" max="1" step="0.01" value="0.3">
+                        <input type="range" autocomplete="off" id="fx-reverb" min="0" max="1" step="0.01" value="0.3">
                         <span class="val" id="val-reverb">30%</span>
                     </div>
                     <div class="fx-item">
                         <label>Delay</label>
-                        <input type="range" id="fx-delay" class="is-default" min="0" max="1000" step="1" value="250">
+                        <input type="range" autocomplete="off" id="fx-delay" class="is-default" min="0" max="1000" step="1" value="250">
                         <span class="val" id="val-delay">250ms</span>
                     </div>
                     <div class="fx-item">
                         <label>Distort</label>
-                        <input type="range" id="fx-distort" class="is-default" min="0" max="1" step="0.01" value="0">
+                        <input type="range" autocomplete="off" id="fx-distort" class="is-default" min="0" max="1" step="0.01" value="0">
                         <span class="val" id="val-distort">0%</span>
                     </div>
 
@@ -553,17 +563,17 @@
                     <div class="fx-divider"></div>
                     <div class="fx-item">
                         <label>EQ Low</label>
-                        <input type="range" id="fx-eq-low" class="is-default" min="-12" max="12" step="1" value="0">
+                        <input type="range" autocomplete="off" id="fx-eq-low" class="is-default" min="-12" max="12" step="1" value="0">
                         <span class="val" id="val-eq-low">0dB</span>
                     </div>
                     <div class="fx-item">
                         <label>EQ Mid</label>
-                        <input type="range" id="fx-eq-mid" class="is-default" min="-12" max="12" step="1" value="0">
+                        <input type="range" autocomplete="off" id="fx-eq-mid" class="is-default" min="-12" max="12" step="1" value="0">
                         <span class="val" id="val-eq-mid">0dB</span>
                     </div>
                     <div class="fx-item">
                         <label>EQ High</label>
-                        <input type="range" id="fx-eq-high" class="is-default" min="-12" max="12" step="1" value="0">
+                        <input type="range" autocomplete="off" id="fx-eq-high" class="is-default" min="-12" max="12" step="1" value="0">
                         <span class="val" id="val-eq-high">0dB</span>
                     </div>
                 </div>

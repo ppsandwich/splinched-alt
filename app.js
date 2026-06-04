@@ -322,7 +322,7 @@ const DEFAULT_SETTINGS = {
     choke: false,
     pattern: '0',
     bpm: '120',
-    kick: false,
+    kick: true,
     chords: false,
     part: 'chorus',
     reverb: '0',
@@ -2801,8 +2801,8 @@ function renderSequencerGrid() {
 
 function getStepTargetMidi(stepData) {
     const validNotes = ScaleQuantizer.getValidMidiNotes(engine.musicalKey, engine.musicalMode, -1, 9);
-    const minMidi = 24;
-    const maxMidi = 102;
+    const minMidi = 45;
+    const maxMidi = 68;
     if (!stepData) return null;
 
     if (stepData.targetMidi !== undefined) {
@@ -2885,8 +2885,8 @@ function renderPianoRoll(pattern) {
     const lanes = document.createElement('div');
     lanes.className = 'piano-roll-lanes';
 
-    const minMidi = 24;
-    const maxMidi = 102;
+    const minMidi = 45;
+    const maxMidi = 68;
     const pitches = ScaleQuantizer.getValidMidiNotes(engine.musicalKey, engine.musicalMode, -1, 9)
         .filter(midi => midi >= minMidi && midi <= maxMidi)
         .sort((a, b) => b - a);
@@ -3671,7 +3671,7 @@ function applyDefaultSettings({ persist = false, regenerate = false } = {}) {
     if (fxSmartComp) engine.updateEffects({ smartCompEnabled: fxSmartComp.checked });
     Object.keys(SLIDER_DEFAULTS).forEach(id => {
         const el = document.getElementById(id);
-        if (el) updateSliderUI(el);
+        if (el) el.dispatchEvent(new Event('input'));
     });
     drawAdsrCurve();
 
@@ -3714,19 +3714,19 @@ function loadSettings() {
             
             seqDensity.value = settings.density !== undefined ? settings.density : '50';
             seqSyncopation.value = settings.syncopation !== undefined ? settings.syncopation : '0';
-            seqNoteRepeat.value = settings.noteRepeat !== undefined ? fromLogPercent(settings.noteRepeat) : '39';
-            if (settings.microTiming !== undefined) seqMicroTiming.value = fromLogPercent(settings.microTiming);
-            if (settings.probability !== undefined) seqProbability.value = fromLogPercent(settings.probability);
-            if (settings.swing !== undefined) seqSwing.value = fromLogPercent(settings.swing);
+            seqNoteRepeat.value = settings.noteRepeat !== undefined ? settings.noteRepeat : '39';
+            if (settings.microTiming !== undefined) seqMicroTiming.value = settings.microTiming;
+            if (settings.probability !== undefined) seqProbability.value = settings.probability;
+            if (settings.swing !== undefined) seqSwing.value = settings.swing;
             if (settings.kick !== undefined) kickDrum.checked = settings.kick;
-            if (settings.kickLevel !== undefined) kickLevel.value = fromLogPercent(settings.kickLevel);
-            else kickLevel.value = fromLogPercent(0.15);
+            if (settings.kickLevel !== undefined) kickLevel.value = settings.kickLevel;
+            else kickLevel.value = '39';
 
             if (settings.sampleLevel !== undefined) sampleLevelSlider.value = settings.sampleLevel;
-            else sampleLevelSlider.value = fromLogPercent(1.0);
+            else sampleLevelSlider.value = '100';
 
             if (settings.toneLevel !== undefined) toneLevelSlider.value = settings.toneLevel;
-            else toneLevelSlider.value = fromLogPercent(0.04);
+            else toneLevelSlider.value = '20';
 
             if (settings.chords !== undefined) chordsCheck.checked = settings.chords;
             else chordsCheck.checked = false;
@@ -3859,7 +3859,7 @@ function loadSettings() {
             // Update UI styles after loading
             Object.keys(SLIDER_DEFAULTS).forEach(id => {
                 const el = document.getElementById(id);
-                if (el) updateSliderUI(el);
+                if (el) el.dispatchEvent(new Event('input'));
             });
             
             engine.setMusicalConfig(keySelect.value, modeSelect.value, octaveSelect.value);
